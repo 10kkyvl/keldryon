@@ -32,6 +32,20 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true });
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
   await open('/');
+  const theme = () => page.locator('html').getAttribute('data-theme');
+  assert.equal(await theme(), 'dark');
+  assert(
+    (await page.locator('.landscape').evaluate((el) => getComputedStyle(el).backgroundImage)).includes(
+      'valley-night.png'
+    )
+  );
+  await button('Switch to light theme').click();
+  assert.equal(await theme(), 'light');
+  await open('/docs/install/');
+  assert.equal(await theme(), 'light');
+  await button('Switch to dark theme').click();
+  await open('/');
+  assert.equal(await theme(), 'dark');
   await button('Play room demo').click();
   await button('Replay message').waitFor();
   assert.equal(await page.locator('.bubble').textContent(), 'hello');
@@ -75,6 +89,17 @@ try {
   ]) {
     await open(url);
   }
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new Error('Storage disabled');
+      }
+    });
+  });
+  await open('/');
+  assert.equal(await theme(), 'dark');
+  await button('Switch to light theme').click();
+  assert.equal(await theme(), 'light');
   assert.deepEqual(errors, []);
   console.log('Chrome desktop and mobile routes, relay, search, copy, API shapes and downloads OK');
 } finally {

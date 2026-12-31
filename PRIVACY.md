@@ -1,5 +1,9 @@
 # Data handling in the local Alpha
 
+## Documentation website
+
+The static site on GitHub Pages stores your theme choice in browser local storage under `keldryon.theme` until you clear it or change the setting. Search uses a downloaded index and processes queries in the browser. The room animation replays a local example. It sends no game messages. The site includes no analytics. GitHub serves page and asset requests under [its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
 ## Guest rooms
 
 The host's network stack sees loopback endpoints, timing and bytes. The process accepts a peer address and immediately discards it. HTTP headers, including the bearer ticket, and WebSocket frames are parsed in memory. The service stores unspent random tickets for up to 30 seconds plus the next cleanup pass (normally one second). Redemption consumes the ticket. The live session keeps a numeric ID, optional room membership and a bounded outbound queue. A room code lasts until the final participant leaves. Messages and control frames can remain temporarily in buffers and queues. Guest rooms retain no message archive.

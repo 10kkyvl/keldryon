@@ -1,0 +1,156 @@
+/* Default to the night scene. The saved preference applies before hydration. */
+.theme {
+  color: var(--muted);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.theme:hover {
+  background: var(--mint);
+  color: var(--pine);
+}
+.landscape {
+  background: url('/valley.png') center / 100% 100% no-repeat;
+  height: 100%;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #0b1821;
+  --ink: #f2f6f4;
+  --pine: #70e0bb;
+  --mint: #163838;
+  --muted: #aec5cf;
+  --line: #253c49;
+  --panel: #122636;
+}
+[data-theme='dark'] {
+  .top {
+    border-color: #203644;
+  }
+  .search,
+  kbd,
+  .filter input {
+    border-color: #314956;
+    color: #bdd1de;
+  }
+  .search,
+  .skills pre,
+  .request,
+  th {
+    background: var(--panel);
+  }
+  kbd,
+  footer {
+    background: #09141d;
+  }
+  .theme {
+    color: #ffcf91;
+  }
+  .hero {
+    background: #0e1a2a;
+  }
+  .landscape {
+    background-image: url('/valley-night.png');
+  }
+  .hero:before {
+    background: linear-gradient(90deg, #0e1a2a 0%, #0e1a2a 26%, #0e1a2aeb 36%, #0e1a2a00 58%);
+  }
+  .hero-content p {
+    color: #c0d2de;
+  }
+  .status {
+    border-color: #324c53;
+    background: #16323cb0;
+    color: #c1ece0;
+  }
+  .status i {
+    background: #426165;
+  }
+  .status span {
+    background: #79ebba;
+  }
+  .btn {
+    background: var(--pine);
+    color: #0b2b2b;
+  }
+  .btn:hover {
+    background: #99f4cd;
+  }
+  .btn.light {
+    background: #152a3e;
+    color: var(--ink);
+    border-color: #3c5568;
+  }
+  .btn.light:hover {
+    background: #21384c;
+  }
+  .replay {
+    background: #091727ef;
+    border-color: #9bcfe866;
+  }
+  .replay:hover {
+    border-color: var(--pine);
+  }
+  .route {
+    stroke: #9affe0;
+  }
+  .bubble {
+    border-color: var(--pine);
+  }
+  .screen,
+  .snippet {
+    background: #07111a;
+    border: 1px solid var(--line);
+  }
+  .code-bar {
+    color: #cee0e8;
+    background: #152b39;
+  }
+  article p,
+  article li,
+  td {
+    color: #cfdee4;
+  }
+  article code:not(pre code) {
+    background: #1c3441;
+    color: #9ce6cd;
+  }
+  article a:hover,
+  .skills p a:hover {
+    color: #ffbc89;
+  }
+  aside a.active,
+  aside a:hover {
+    color: #97f1d4;
+  }
+  :focus-visible {
+    outline-color: #ffbc89;
+  }
+}
+
+@media (min-width: 1760px) {
+  [data-theme='dark'] .hero:after {
+    background: linear-gradient(90deg, transparent, #0e1a2a 175px);
+  }
+}
+@media (max-width: 930px) {
+  [data-theme='dark'] .valley:before {
+    background: linear-gradient(#0e1a2a 7%, transparent);
+  }
+}
+@media (max-width: 620px) {
+  .bar .tools {
+    gap: 8px;
+  }
+  .theme {
+    width: 32px;
+  }
+}
+@media (max-width: 410px) {
+  .bar .github {
+    display: none;
+  }
+}

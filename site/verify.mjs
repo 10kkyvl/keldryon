@@ -51,6 +51,7 @@ for (const name of [
   'sitemap.xml',
   'notices.txt',
   'valley.png',
+  'valley-night.png',
   'skills.zip'
 ]) {
   assert(files.has(base + '/' + name));

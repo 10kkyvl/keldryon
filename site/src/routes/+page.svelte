@@ -56,11 +56,11 @@
 <svelte:head><title>Keldryon · Multiplayer game backend in Rust</title></svelte:head>
 <section class="hero">
   <div class={['valley', { done: phase === 'done' }]}>
-    <img
-      src="{base}/valley.png"
-      fetchpriority="high"
-      alt="Two pixel adventurers relay a message through a server tower in a mountain valley."
-    />
+    <div
+      class="landscape"
+      role="img"
+      aria-label="Two pixel adventurers relay a message through a server tower in a mountain valley."
+    ></div>
     <svg viewBox="0 0 640 264" aria-hidden="true">
       <path class="route" d="M364 183V137H428M472 137H570V161" />
       {#if phase === 'playing'}<rect class="packet" width="6" height="6" x="-3" y="-3" />{/if}

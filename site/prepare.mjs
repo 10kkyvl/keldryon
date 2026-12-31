@@ -11,6 +11,7 @@ const read = (f) => readFileSync(f, 'utf8');
 const write = (file, body) => writeFileSync(out + '/' + file, body);
 copyFileSync('static/mark.svg', out + '/mark.svg');
 write('valley.png', landscape());
+write('valley-night.png', landscape(true));
 const face = 'space-grotesk';
 copyFileSync(
   `node_modules/@fontsource-variable/${face}/files/${face}-latin-wght-normal.woff2`,

@@ -1,7 +1,69 @@
 // Original pixel landscape for the room relay. Render once at build time.
 import { deflateSync, crc32 } from 'node:zlib';
 
-export function landscape() {
+// Night shifts the ridges into blue shadow but keeps both players and lamps warm.
+const moonlight = {
+  '8bd7d4': '101e3b',
+  ffedbc: '6978aa',
+  fffdd2: 'fffbdd',
+  ffb266: 'a3dfef',
+  fff5d2: '394979',
+  ffe4b2: '576695',
+  fff3d2: '6478a1',
+  367271: '192b4c',
+  accec1: '444e80',
+  '85bab2': '283d66',
+  aed1bd: '5e659e',
+  '86c1b4': '384f7c',
+  '9cc8be': '525785',
+  '72aca9': '303f6e',
+  a4ccbb: '505d89',
+  '72b5ac': '354773',
+  fff0cb: '99b8d3',
+  '62a9a0': '264667',
+  '438f85': '193454',
+  327975: '102b47',
+  b6e0c5: '33738a',
+  '398e8c': '112d4f',
+  daecbe: '5fa7b2',
+  '8acdb2': '256480',
+  ffdf9c: '9cdce0',
+  ffcb86: '74b9cd',
+  '143f45': '081a2f',
+  '25605c': '112c47',
+  '35736a': '214459',
+  498960: '1c5754',
+  a8c965: '52ad8b',
+  cbd46f: '9cdfac',
+  '679e54': '279782',
+  589854: '337869',
+  175755: '0b2b3b',
+  '34766a': '16615d',
+  '173f43': '142235',
+  '153f45': '091427',
+  '34706a': '26415a',
+  215359: '172b49',
+  '204b4b': '132944',
+  '88afa0': '71aabd',
+  '102f39': '071324',
+  123841: '301f36',
+  679689: '49758c',
+  '51877a': '376384',
+  '225b59': '0b2b3a',
+  398173: '14465a',
+  205452: '0b2138',
+  337461: '214859',
+  '123f43': '08182b',
+  246354: '103348',
+  '0e383d': '071422',
+  '1b544c': '113044',
+  '0e353b': '071422',
+  '1b534c': '133441',
+  '1a5350': '0b2437',
+  '0c383c': '081620'
+};
+
+export function landscape(night = false) {
   const width = 640,
     height = 264;
   const data = Buffer.alloc((width * 3 + 1) * height);
@@ -12,6 +74,7 @@ export function landscape() {
   }
   const colors = new Map();
   function rgb(color) {
+    if (night) color = moonlight[color] || color;
     if (!colors.has(color))
       colors.set(
         color,
@@ -54,10 +117,36 @@ export function landscape() {
     }
   }
   for (let y = 0; y < height; y++) rect(0, y, width, 1, mix('8bd7d4', 'ffedbc', Math.min(1, y / 152)));
-  // Late afternoon sun, cirrus and distant snowy ridges.
+  if (night) {
+    const saved = seed;
+    for (let i = 0; i < 195; i++) {
+      const x = 228 + rnd(412),
+        y = rnd(102);
+      rect(x, y, 1, 1, ['c0dfdc', '7595bd', '667bb1'][rnd(3)]);
+      if (i % 17 === 0) {
+        rect(x - 1, y, 3, 1, '9baede');
+        rect(x, y - 1, 1, 3, '9baede');
+        rect(x, y, 1, 1, 'ffffdf');
+      }
+    }
+    seed = saved;
+  }
+  // Sun or moon above the far ridge.
   for (let y = -35; y <= 35; y++) {
     const d = Math.round(Math.sqrt(35 ** 2 - y * y));
     rect(519 - d, 78 + y, d * 2, 1, mix('fffdd2', 'ffb266', (y + 35) / 70));
+  }
+  if (night) {
+    for (const [x, y, w] of [
+      [507, 58, 7],
+      [513, 63, 10],
+      [498, 69, 4],
+      [535, 64, 6],
+      [530, 91, 5]
+    ]) {
+      rect(x, y, w, 3, 'c7e7e6');
+      rect(x + 2, y - 1, w - 3, 5, 'c7e7e6');
+    }
   }
   function cloud(x, y, w) {
     for (let i = 0; i < w; i++) {
@@ -281,6 +370,29 @@ export function landscape() {
     const y = 257 + Math.round(Math.sin(x / 34) * 9 + Math.cos(x / 12) * 4);
     if (x % 4 === 0) pine(x, y + 10, 11 + rnd(13), '1a5350');
     rect(x, y + rnd(5), 1, 36, '0c383c');
+  }
+
+  if (night) {
+    function glow(x, y, radius, light) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const a = Math.max(0, 1 - Math.hypot(dx, dy) / radius) ** 2;
+          const p = (y + dy) * (width * 3 + 1) + 1 + (x + dx) * 3;
+          for (let channel = 0; channel < 3; channel++)
+            data[p + channel] = Math.min(255, data[p + channel] + a * light[channel]);
+        }
+      }
+    }
+    glow(519, 78, 72, [42, 66, 71]);
+    glow(450, 43, 14, [146, 55, 18]);
+    for (let j = 0; j < 4; j++) glow(445, 88 + 24 * j, 22, [128, 57, 10]);
+    for (let i = 0; i < 27; i++) {
+      const x = 302 + rnd(325),
+        y = 137 + rnd(112);
+      if (Math.abs(x - 450) < 29) continue;
+      rect(x, y, 1, 1, 'ffef9e');
+      glow(x, y, 6, [70, 51, 9]);
+    }
   }
 
   function chunk(tag, payload) {

@@ -295,7 +295,7 @@ dialog::backdrop {
   aspect-ratio: 640/264;
   z-index: -2;
 }
-.valley img,
+.valley .landscape,
 .valley > svg {
   display: block;
   position: absolute;
