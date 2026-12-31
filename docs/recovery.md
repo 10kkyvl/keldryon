@@ -28,10 +28,11 @@ existing databases are unnecessary.
    The drill takes an owner-only snapshot while the game is idle between moves.
 2. The drill finds the shortest prefix that `pg_restore --list` can read.
    It cuts one copy halfway through the remaining data and removes the last
-   64 bytes from a second copy. Each catalog must open, each import must fail
-   and each new database must be left without the game schema. Both original
-   sessions still work. The drill checks the original
-   records, results and reward before stopping the game and removing the cluster.
+   64 bytes from a second copy. Each catalog must open, each restore must fail
+   and each new database must be left without the game schema. A separate
+   connection checks the migration journal after any successful import command.
+   The drill checks both original sessions, records, results and the reward
+   before stopping the game and removing the cluster.
 3. A new cluster imports the intact archive. The game starts without an
    administrator key. The old key receives `403 admin_disabled`, both old
    player tokens receive `401`, and both players sign in again with their

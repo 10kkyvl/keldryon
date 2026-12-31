@@ -140,10 +140,12 @@ def catalog_size(run, data):
 def reject_damage(run, sql, damaged, target):
     try:
         backup.restore(run, damaged, target, "bootstrap")
+    except backup.UnverifiedRestore:
+        print(f"{target}: import returned success but journal verification failed")
     except subprocess.CalledProcessError as error:
         assert Path(error.cmd[0]).name == "pg_restore" and "--list" not in error.cmd
     else:
-        raise AssertionError(f"Truncated archive accepted: {target}")
+        raise AssertionError(f"Truncated archive committed: {target}")
     assert sql(target, postgres.EMPTY) == b"t"
 
 
@@ -153,6 +155,7 @@ def check_truncation(run, sql, archive):
     start = catalog_size(run, data)
     middle = (start + len(data)) // 2
     assert 0 < start < middle < len(data) - 64
+    print(f"Recovery fixture: catalog={start} data={len(data) - start}", flush=True)
     for target, end in (("mid_data", middle), ("short_tail", len(data) - 64)):
         with tempfile.NamedTemporaryFile(dir=archive.parent) as stream:
             stream.write(data[:end])

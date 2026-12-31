@@ -53,6 +53,10 @@ def dump(run, archive, source):
         os.link(temp.name, archive)
 
 
+class UnverifiedRestore(RuntimeError):
+    """The import command returned success without a visible migration journal."""
+
+
 def restore(run, archive, target, admin):
     target = database(target)
     postgres.require(archive.is_file(), "Choose an existing archive file")
@@ -79,14 +83,36 @@ def restore(run, archive, target, admin):
             "-d",
             target,
             "--single-transaction",
+            "--exit-on-error",
             "--no-owner",
             "--no-privileges",
             stdin=stream,
         )
 
+    # Check the committed state from a different connection. The first migration
+    # is common to all versions, including snapshots taken before an upgrade.
+    try:
+        marker = run(
+            "psql",
+            "-XqAtw",
+            "-U",
+            ROLE,
+            "-d",
+            target,
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-c",
+            "SELECT version FROM keldryon.schema_migrations WHERE version = 1",
+            stdout=subprocess.PIPE,
+        )
+    except subprocess.CalledProcessError as error:
+        raise UnverifiedRestore from error
+    if marker.strip() != b"1":
+        raise UnverifiedRestore
+
 
 def compose(tool, *args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL):
-    subprocess.run(
+    return subprocess.run(
         [
             "docker",
             "compose",
@@ -106,7 +132,7 @@ def compose(tool, *args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL):
         stderr=subprocess.DEVNULL,
         check=True,
         timeout=600,
-    )
+    ).stdout
 
 
 def local_clients(folder, root, env):
@@ -196,6 +222,18 @@ def drill(folder, root, env):
     else:
         raise SystemExit("Backup overwrote a file")
     restore(run, archive, "recovered", "bootstrap")
+
+    def skipped_import(tool, *args, **kwargs):
+        if tool == "pg_restore" and "-d" in args:
+            return
+        return run(tool, *args, **kwargs)
+
+    try:
+        restore(skipped_import, archive, "missing", "bootstrap")
+    except UnverifiedRestore:
+        postgres.require(sql("missing", postgres.EMPTY) == b"t", "Unexpected schema")
+    else:
+        raise SystemExit("Accepted a missing import")
     try:
         restore(run, archive, "recovered", "bootstrap")
     except subprocess.CalledProcessError as error:
@@ -281,6 +319,8 @@ if __name__ == "__main__":
         sys.exit("Archive exists. Choose a new path.")
     except KeyboardInterrupt:
         sys.exit("Interrupted. Check the target before retrying.")
+    except UnverifiedRestore:
+        sys.exit("Could not verify restored migrations. Keep the current database.")
     except subprocess.CalledProcessError as error:
         if "createdb" in error.cmd:
             sys.exit("Unable to create database. Choose a fresh name and check access.")

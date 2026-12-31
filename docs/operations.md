@@ -69,7 +69,9 @@ docker compose exec -T db psql -X -U keldryon -d recovered_alpha \
   -c 'SELECT count(*) FROM keldryon.accounts'
 ```
 
-The helper checks the catalog, creates the database from `template0` as the local administrator and runs `pg_restore` in a single transaction as the ordinary owner. Creation fails if the database already exists. A failed import can leave a newly created database. Inspect it, keep the old database and choose another unused name on retry. Each tool invocation times out after ten minutes. After an interruption check for ongoing database work before proceeding.
+The helper checks the catalog, creates the database from `template0` as the local administrator and runs `pg_restore` in a single transaction as the ordinary owner. Creation fails if the database already exists. After import a separate `psql` connection must read migration 1 from the committed journal. This check works with older snapshots and does not establish that every record is intact.
+
+A failed import or verification can leave a newly created database. Inspect it, keep the old database and choose another unused name on retry. Each tool invocation times out after ten minutes. After an interruption check for ongoing database work before proceeding.
 
 Compare schema versions and counts with the expected snapshot. To switch, stop writes, use the matching application version and export the new name.
 
@@ -84,7 +86,7 @@ Sign in again and check a known synthetic profile using the [RPC guide](api.md).
 
 ## Disposable recovery drill
 
-With the [PostgreSQL tools](../CONTRIBUTING.md) installed, run `python3 tools/backup.py --test`. This uses a temporary Unix-socket cluster independently of Docker and existing database settings. It checks a profile after changing the source, migration history, version sequence continuity, session exclusion and overwrite protection.
+With the [PostgreSQL tools](../CONTRIBUTING.md) installed, run `python3 tools/backup.py --test`. This uses a temporary Unix-socket cluster independently of Docker and existing database settings. It checks a profile after changing the source, migration history, version sequence continuity, session exclusion and overwrite protection. A separate control simulates a successful exit without an import and requires verification to fail.
 
 ## Drain and restart one worker
 

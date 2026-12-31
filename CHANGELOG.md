@@ -3,7 +3,7 @@
 ## 0.4.0 · Local preview
 
 - Added a [guide index](docs/README.md) and public checks for documentation drift. Run `python3 tools/docs.py` for a quick check or [test the regression checks](CONTRIBUTING.md#check-the-tests) in a disposable copy.
-- The [recovery drill](docs/recovery.md) checks rollback after both a mid-data interruption and a missing archive tail. Existing backups and restore commands are unchanged.
+- [Restore](docs/operations.md#restore-into-a-new-database) now requires a fresh connection to confirm the first migration before reporting success. The [recovery drill](docs/recovery.md) checks rollback after both a mid-data interruption and a missing archive tail. The backup format and command syntax are unchanged.
 - Added an optional regional registry, generation fencing, draining, per-worker capacity, a trusted SDK routing map and pinned revisions for existing and new games.
 - Added a [standalone real-time race](docs/arena.md) with two WebSocket players, one-use tickets, a bounded fixed clock, per-game accounting and a [dedicated worker handoff](docs/dispatch.md). Replaying the result cannot duplicate rewards.
 - Added two-stage secret changes and a local bridge for a trusted studio that authenticates its own players. Existing clients retain the original login and rotation operations.
