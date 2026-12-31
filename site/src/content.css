@@ -218,15 +218,40 @@ td {
   font-size: 19px;
 }
 .skills .actions {
-  gap: 22px;
+  gap: 12px 22px;
 }
 .skills .link {
   margin-top: 0;
 }
+.skills .contents {
+  display: flex;
+  gap: 8px 22px;
+  margin-top: 34px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 650;
+}
 .skills section {
   border-top: 1px solid var(--line);
-  margin-top: 48px;
-  padding-top: 33px;
+  margin-top: 30px;
+  padding-top: 30px;
+}
+.skills .example {
+  border-left: 3px solid var(--pine);
+  padding-left: 18px;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 24px 0 28px;
+  align-items: center;
+  justify-content: space-between;
+}
+.skills .example p {
+  margin: 0;
+  max-width: 52ch;
+}
+.skills .example .copy {
+  color: var(--pine);
 }
 .skills section h2 {
   font-size: 30px;
@@ -273,7 +298,7 @@ summary {
     max-width: 43%;
   }
   .hero:before {
-    background: linear-gradient(90deg, #f1f7ec 15%, #eff7ebf7 33%, #eff7eb00 56%);
+    background: linear-gradient(90deg, #f1f7ec 15%, #eff7ebf7 33%, #eff7eb00 48%);
   }
   .hero h1 {
     font-size: clamp(56px, 7.2vw, 78px);
@@ -356,14 +381,14 @@ summary {
     width: 137%;
     height: auto;
     align-self: flex-end;
-    margin-top: -12%;
+    margin-top: -6%;
     z-index: 0;
   }
   .valley:before {
     position: absolute;
     content: '';
     inset: 0 0 auto;
-    height: 32%;
+    height: 23%;
     background: linear-gradient(#f0f7ec 7%, transparent);
     z-index: 1;
   }
@@ -429,12 +454,6 @@ summary {
     padding: 6px 0 18px;
     margin-bottom: 20px;
   }
-  .paths > div {
-    gap: 4%;
-  }
-  .paths h3 {
-    font-size: 21px;
-  }
   .foot span {
     margin-right: 28%;
   }
@@ -483,7 +502,10 @@ summary {
     max-width: 40ch;
   }
   .hero .actions {
-    gap: 10px;
+    gap: 20px;
+  }
+  .manual {
+    font-size: 14px;
   }
   .btn {
     gap: 8px;
@@ -493,9 +515,6 @@ summary {
   .valley {
     width: 187%;
     margin-top: -5%;
-  }
-  .valley:before {
-    height: 23%;
   }
   .bubble {
     font-size: 12px;
@@ -516,19 +535,6 @@ summary {
   }
   .start {
     padding: 38px 0 44px;
-  }
-  .paths {
-    padding: 40px 0 56px;
-  }
-  .paths > div {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
-  .paths a > svg {
-    margin-bottom: 5px;
-  }
-  .paths p {
-    margin-top: 8px;
   }
   .foot {
     gap: 12px 15px;
@@ -576,8 +582,11 @@ summary {
     padding: 11px 10px;
     gap: 6px;
   }
-  .hero .btn.light svg {
-    display: none;
+  .hero .actions {
+    gap: 12px;
+  }
+  .manual {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

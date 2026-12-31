@@ -1,8 +1,12 @@
 <script>
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Search, X, CornerDownLeft } from '@lucide/svelte';
   import { base } from './paths.js';
   let dialog, field;
+  let shortcut = $state('Ctrl K');
+  onMount(() => {
+    if (/Mac|iPad|iPhone/.test(navigator.platform)) shortcut = '⌘ K';
+  });
   let query = $state('');
   let records = $state([]);
   let message = $state('');
@@ -79,7 +83,7 @@
 
 <svelte:window onkeydown={key} />
 <button class="search" onclick={open} aria-label="Search documentation">
-  <Search size={17} /><span>Search</span><kbd>⌘ K</kbd>
+  <Search size={17} /><span>Search</span><kbd>{shortcut}</kbd>
 </button>
 <dialog bind:this={dialog} aria-label="Search docs, skills and RPCs">
   <div class="searchline">

@@ -8,7 +8,7 @@ const root = resolve('..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const list = (path) => readdirSync(resolve(root, path)).sort();
 export const version = read('Cargo.toml').match(/^version = "([^"]+)"/m)[1];
-export const fixture = JSON.parse(read('fixtures/v1/room.json')).find((row) => row.send?.op === 'say');
+export const room = JSON.parse(read('fixtures/v1/room.json'));
 export const groups = [
   [
     'Start here',
@@ -76,16 +76,19 @@ export const guides = groups.flatMap(([section, items]) =>
 if (list('docs').filter((f) => f.endsWith('.md')).length !== guides.length)
   throw Error('Reconcile guide navigation with docs/*.md');
 
-export const skills = list('skills').map((id) => {
-  if (!/^keldryon-[a-z-]+$/.test(id)) throw Error('Unexpected skill directory');
-  const file = `skills/${id}/SKILL.md`;
-  const raw = read(file);
-  const match = raw.match(
-    /^---\nname: ([a-z-]+)\ndescription: ([^:\n]+)\nlicense: Apache-2\.0\n---\n\n# (.+)\n/
-  );
-  if (!match || match[1] !== id) throw Error('Invalid public skill ' + id);
-  return { id, file, raw, title: match[3], description: match[2], url: `${base}/skills/#${id}` };
-});
+const skillGuide = read('docs/skills.md');
+export const skills = list('skills')
+  .map((id) => {
+    if (!/^keldryon-[a-z-]+$/.test(id)) throw Error('Unexpected skill directory');
+    const file = `skills/${id}/SKILL.md`;
+    const raw = read(file);
+    const match = raw.match(
+      /^---\nname: ([a-z-]+)\ndescription: ([^:\n]+)\nlicense: Apache-2\.0\n---\n\n# (.+)\n/
+    );
+    if (!match || match[1] !== id) throw Error('Invalid public skill ' + id);
+    return { id, file, raw, title: match[3], description: match[2], url: `${base}/skills/#${id}` };
+  })
+  .sort((a, b) => skillGuide.indexOf(a.file) - skillGuide.indexOf(b.file));
 
 export const methods = list('api')
   .filter((f) => f.endsWith('.json'))

@@ -61,31 +61,13 @@
   .hero-content p {
     color: #c0d2de;
   }
-  .status {
-    border-color: #324c53;
-    background: #16323cb0;
-    color: #c1ece0;
-  }
-  .status i {
-    background: #426165;
-  }
-  .status span {
-    background: #79ebba;
-  }
   .btn {
     background: var(--pine);
     color: #0b2b2b;
+    box-shadow: 0 3px 0 #298e81;
   }
   .btn:hover {
     background: #99f4cd;
-  }
-  .btn.light {
-    background: #152a3e;
-    color: var(--ink);
-    border-color: #3c5568;
-  }
-  .btn.light:hover {
-    background: #21384c;
   }
   .replay {
     background: #091727ef;
@@ -136,6 +118,11 @@
     background: linear-gradient(90deg, transparent, #0e1a2a 175px);
   }
 }
+@media (min-width: 931px) and (max-width: 1120px) {
+  [data-theme='dark'] .hero:before {
+    background: linear-gradient(90deg, #0e1a2a 24%, #0e1a2aed 35%, transparent 48%);
+  }
+}
 @media (max-width: 930px) {
   [data-theme='dark'] .valley:before {
     background: linear-gradient(#0e1a2a 7%, transparent);
@@ -143,10 +130,14 @@
 }
 @media (max-width: 620px) {
   .bar .tools {
-    gap: 8px;
+    gap: 2px;
   }
-  .theme {
-    width: 32px;
+  .theme,
+  .search,
+  .mobile {
+    width: 42px;
+    height: 44px;
+    justify-content: center;
   }
 }
 @media (max-width: 410px) {

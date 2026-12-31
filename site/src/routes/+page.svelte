@@ -1,14 +1,6 @@
 <script>
-  import {
-    ArrowRight,
-    ArrowUpRight,
-    Play,
-    Terminal,
-    BookOpen,
-    Bot,
-    Braces,
-    RotateCcw
-  } from '@lucide/svelte';
+  import { ArrowRight, Play, Terminal, RotateCcw } from '@lucide/svelte';
+  import Room from '../lib/Room.svelte';
   import { base, guide, repo } from '../lib/paths.js';
   import Copy from '../lib/Copy.svelte';
   import { onDestroy } from 'svelte';
@@ -27,13 +19,13 @@
   const trials = [
     [
       'First room',
-      'Clone the repository and run a three-client demo with stable Rust. No database or account required.',
+      'Use Git and stable Rust to run the demo. Two clients exchange a message while a third stays in a separate room.',
       'git clone ' + repo + '.git\ncd keldryon\ncargo run --locked -- demo',
       'install'
     ],
     [
       'TypeScript',
-      'From the checkout, test the Node 26 guest client against a temporary WebSocket server with Python 3.11+.',
+      'Connect a guest to a temporary WebSocket server. Run from the checkout with Node 26 and Python 3.11+.',
       'cargo build --locked\npython3 -B tools/guest.py',
       'sdk'
     ],
@@ -65,35 +57,45 @@
       <path class="route" d="M364 183V137H428M472 137H570V161" />
       {#if phase === 'playing'}<rect class="packet" width="6" height="6" x="-3" y="-3" />{/if}
     </svg>
-    {#if phase !== 'idle'}<span class="bubble">{data.fixture.send.text}</span>{/if}
+    {#if phase !== 'idle'}<span class="bubble">{data.frames[2].send.text}</span>{/if}
     <button class="replay" disabled={phase === 'playing'} onclick={replay} aria-live="polite">
       {#if phase === 'done'}<RotateCcw size={15} />Replay message{:else}<Play
           size={14}
           fill="currentColor"
-        />{phase === 'idle' ? 'Play room demo' : 'Relaying hello…'}{/if}
+        />{phase === 'idle' ? 'Watch “hello” travel' : 'Relaying hello…'}{/if}
     </button>
   </div>
   <div class="wrap hero-content">
-    <div class="status"><span></span> v{data.version} <i></i> Local alpha</div>
-    <h1>Multiplayer,<br />built in Rust.</h1>
+    <a class="status" href="{base}/changes/">
+      <svg viewBox="0 0 17 16" width="21" height="20" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="currentColor" d="M2 1H4V14H7V16H0V14H2Z" />
+        <path fill="#f47b40" d="M4 2H9V3H13V2H16V9H13V10H9V9H4Z" />
+        <path fill="#ffcb74" d="M4 2H9V3H4ZM13 2H16V3H13Z" />
+      </svg>
+      v{data.version} · Local alpha
+    </a>
+    <h1>Self-hosted<br />multiplayer<span>.</span></h1>
     <p>
-      Run a game backend on your own machine. Start with a WebSocket room, then add matchmaking, player
-      accounts and dedicated servers.
+      Keldryon is a Rust backend for games. Run your first room without a database, then add accounts,
+      matchmaking and dedicated servers.
     </p>
     <div class="actions">
-      <a class="btn" href={guide('install')}>Get started <ArrowRight size={18} /></a>
-      <a class="btn light" href={guide('')}><BookOpen size={18} /> Explore docs</a>
+      <a class="btn" href={guide('install')}>Install Keldryon <ArrowRight size={18} /></a>
+      <a class="manual" href={guide('')}>Read the docs</a>
     </div>
   </div>
 </section>
 <section class="wrap start" id="quickstart">
   <div>
-    <h2>Try it locally</h2>
+    <h2>Run it locally</h2>
     <p>{trial[1]}</p>
-    <a class="link" href={guide(trial[3])}>Read the guide <ArrowRight size={16} /></a>
+    <a class="link" href={guide(trial[3])}>
+      {tab === 0 ? 'Installation guide' : trial[0] + ' guide'}
+      <ArrowRight size={16} />
+    </a>
   </div>
   <div class="shell">
-    <div class="shelltabs">
+    <div class="shelltabs" role="group" aria-label="Choose a local example">
       {#each trials as t, i}
         <button aria-pressed={i === tab} onclick={() => (tab = i)}>{t[0]}</button>
       {/each}
@@ -106,23 +108,4 @@
     </div>
   </div>
 </section>
-<section class="wrap paths">
-  <h2>Build your game</h2>
-  <div>
-    <a href={guide('')}>
-      <BookOpen />
-      <h3>Documentation <ArrowUpRight /></h3>
-      <p>{data.guides} guides on rooms, persistence, regional workers and recovery.</p>
-    </a>
-    <a href="{base}/api/">
-      <Braces />
-      <h3>API reference <ArrowUpRight /></h3>
-      <p>Explore request and response types for all {data.count} RPCs.</p>
-    </a>
-    <a href="{base}/skills/">
-      <Bot />
-      <h3>AI skills <ArrowUpRight /></h3>
-      <p>Give your assistant the steps for setup, clients and a dedicated match.</p>
-    </a>
-  </div>
-</section>
+<Room frames={data.frames} />

@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
 import { base, origin } from './src/lib/paths.js';
-import { methods, skills } from './src/lib/server/content.js';
+import { methods, room, skills } from './src/lib/server/content.js';
 
 const live = process.argv.includes('--published');
 const server = live ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } });
@@ -46,13 +46,41 @@ try {
   await button('Switch to dark theme').click();
   await open('/');
   assert.equal(await theme(), 'dark');
-  await button('Play room demo').click();
+  await button('Watch “hello” travel').click();
   await button('Replay message').waitFor();
   assert.equal(await page.locator('.bubble').textContent(), 'hello');
+  // Match both directions against the guest conversation, including peer delivery.
+  const frames = room.filter((row) => row.send && typeof row.send === 'object');
+  const steps = [
+    ['Create', 1, { op: 'create' }],
+    ['Join', 2, { op: 'join', room: 'R' }],
+    ['Send', 1, { op: 'say', room: 'R', text: 'hello' }],
+    ['Blocked', 3, { op: 'say', room: 'R', text: 'outside' }],
+    ['Leave', 2, { op: 'leave' }]
+  ];
+  const trace = page.locator('.trace');
+  for (const [label, client, send] of steps) {
+    await button(label).focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await button(label).getAttribute('aria-pressed'), 'true');
+    const event = frames.find(
+      (r) => r.client === client && JSON.stringify(r.send) === JSON.stringify(send)
+    );
+    assert(event);
+    assert.deepEqual(
+      (await trace.locator('code').allTextContents()).map((s) => JSON.parse(s)),
+      [send, event.expect]
+    );
+    if (label === 'Send') {
+      assert.deepEqual(room[room.indexOf(event) + 1], { client: 2, expect: event.expect });
+      assert((await trace.innerText()).includes('Players 1 & 2'));
+    }
+    if (label === 'Blocked') assert.equal(event.expect.code, 'not_member');
+  }
   await button('Arena').click();
   await button('Copy').click();
   assert((await copied()).includes('tools/arena.py'));
-  await page.getByText('Get started', { exact: true }).click();
+  await page.getByText('Install Keldryon', { exact: true }).click();
   await page.locator('[data-copy]').first().click();
   assert((await copied()).includes('cargo run --locked -- demo'));
   await page.keyboard.press('Control+k');
@@ -70,10 +98,15 @@ try {
   const download = page.waitForEvent('download');
   await page.getByText('Download all', { exact: true }).click();
   assert.equal((await download).suggestedFilename(), 'skills.zip');
+  await button('Copy request').first().click();
+  assert((await copied()).startsWith('Use keldryon-start to run'));
   await button('Copy skill').first().click();
   assert.equal(await copied(), skills[0].raw);
   await page.setViewportSize({ width: 375, height: 810 });
   await open('/');
+  await button('Blocked').click();
+  assert((await trace.innerText()).includes('not_member'));
+  assert(await trace.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await button('Menu').click();
   await page.getByRole('navigation').getByText('Docs', { exact: true }).click();
   await button('Browse guides').click();
@@ -101,7 +134,7 @@ try {
   await button('Switch to light theme').click();
   assert.equal(await theme(), 'light');
   assert.deepEqual(errors, []);
-  console.log('Chrome desktop and mobile routes, relay, search, copy, API shapes and downloads OK');
+  console.log('Chrome desktop and mobile routes, animation, room example, search, copy, API and downloads OK');
 } finally {
   await browser.close();
   await server?.close();
