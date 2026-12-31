@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Keldryon · Developer console</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/console/style.css">
+  <script src="/console/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true">
+          <path fill="currentColor" d="M0 29 15 2h4l-8 15h4L23 3h5L18 21h-8l-5 8Zm9 0 3-5h8l7-12 8 17h-6l-3-6-3 6Z"/>
+        </svg>
+        Keldryon
+      </div>
+      <span class="kind">Developer console</span>
+      <span id="health" role="status">Checking server</span>
+      <button id="logout" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <svg class="scene" viewBox="0 0 480 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#f99064"/><stop offset=".6" stop-color="#ffdaa1"/>
+          </linearGradient>
+          <path id="pine" d="M0 0-8 24h4l-9 19h7l-12 21h10l-15 23h20v13h6V87h20L8 64h10L6 43h7L4 24h4Z"/>
+          <g id="grove">
+            <use href="#pine" transform="translate(0 34) scale(.55)"/>
+            <use href="#pine" transform="translate(18 6) scale(.9)"/>
+            <use href="#pine" transform="translate(35 40) scale(.6)"/>
+            <use href="#pine" transform="translate(54 21) scale(.8)"/>
+            <use href="#pine" transform="translate(84 0)"/>
+          </g>
+        </defs>
+        <path fill="url(#sky)" d="M0 0h480v480H0z"/>
+        <circle fill="#fff4c8" cx="295" cy="190" r="80"/>
+        <path fill="#ffe1b4" d="M0 93h78l19 9h52l17 7H0zm349 41h56l15-8h60v16H327zM16 152h146l17 6H43z"/>
+        <path fill="#9c6961" d="M0 162 57 198 86 193 166 232 235 188 286 225 400 149 480 175V321H0Z"/>
+        <path fill="#406567" d="M0 210 79 165 143 215 159 211 248 272 288 247 307 251 429 181 480 211V322H0Z"/>
+        <path fill="#ffd6a0" d="m79 165-32 18 20-4 14 11-2-14 36 17zm350 16-67 39 42-17 8 6 14-16 19 7z"/>
+        <path fill="#285153" d="M0 217 115 274 219 293 304 283 410 247 480 201V334H0Z"/>
+        <path fill="#f6bc83" d="M0 300h480v180H0Z"/>
+        <path fill="#ffedb0" d="M246 300h98l-28 6h-59zm6 13h84l-16 4h-51zm10 11h51l-11 4h-37zm18 12h42l-13 4h-41zm-19 16h43l-15 4h-46z"/>
+        <g fill="#163f42">
+          <path d="M0 288 172 315 251 326 135 330 209 338 0 360ZM480 293 330 321 389 325 303 345 480 351Z"/>
+          <use href="#grove" transform="translate(0 225)"/><use href="#grove" transform="translate(81 259) scale(.6)"/>
+          <use href="#grove" transform="translate(454 228) scale(-.8 .8)"/>
+        </g>
+        <g fill="#092d33">
+          <use href="#grove" transform="translate(460 160) scale(-2 2)"/>
+          <use href="#grove" transform="translate(247 295) scale(.9)"/>
+          <use href="#grove" transform="translate(120 287) scale(-1.3 1.3)"/>
+          <use href="#pine" transform="translate(26 161) scale(2.5)"/>
+          <path d="M0 362 175 392 245 381 313 350 480 319V480H0Z"/>
+          <path d="m168 111 14 5 11-8-11 13zm19 20 10 4 10-7-10 11zm-36 3 9 3 6-5-6 9z"/>
+        </g>
+      </svg>
+
+      <form id="login" autocomplete="off">
+        <span class="eyebrow">Local administration</span>
+        <h1>Sign in</h1>
+        <p>Use an owner, operator or support token. Your role determines which actions are available.</p>
+        <label for="token">Admin token</label>
+        <input id="token" type="password" required autocomplete="off" spellcheck="false"
+               pattern="[A-Za-z0-9_\-]{32,128}" title="Use 32–128 letters, digits, underscores or hyphens."
+               placeholder="Enter your token">
+        <button class="primary">Open console <span aria-hidden="true">→</span></button>
+        <small>Kept in memory until you sign out or reload.</small>
+        <p id="loginError" role="alert"></p>
+      </form>
+    </div>
+
+    <section id="dashboard" hidden>
+      <div class="bar">
+        <h1>Overview</h1>
+        <span class="badge" id="role"></span>
+        <small id="updated"></small>
+        <button id="refresh">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M14 6a6 6 0 1 0 0 4m0-9v5H9"/>
+          </svg>
+          Refresh
+        </button>
+      </div>
+      <dl id="metrics">
+        <div><dt>Accounts</dt><dd id="accounts"></dd></div>
+        <div><dt>Disabled</dt><dd id="disabled"></dd></div>
+        <div><dt>Active sessions</dt><dd id="sessions"></dd></div>
+        <div><dt>In queue</dt><dd id="waiting"></dd></div>
+        <div><dt>Matches in play</dt><dd id="playing"></dd></div>
+        <div><dt>Finished matches</dt><dd id="finished"></dd></div>
+      </dl>
+      <div class="tabs">
+        <button id="playersTab" aria-pressed="true" aria-controls="players">Players</button>
+        <button id="auditTab" aria-pressed="false" aria-controls="audit">Audit log</button>
+        <button id="budgetTab" aria-pressed="false" aria-controls="budget">Budget</button>
+        <button id="reportsTab" aria-pressed="false" aria-controls="reports" hidden>Reports</button>
+        <button id="staffTab" aria-pressed="false" aria-controls="staff" hidden>Staff</button>
+      </div>
+      <p id="notice" role="status"></p>
+      <p id="error" role="alert"></p>
+      <section id="players" aria-labelledby="playersTab">
+        <form id="search" autocomplete="off">
+          <input id="prefix" type="search" aria-label="Player name prefix" placeholder="Name prefix"
+                 pattern="[a-z0-9_]{0,32}" title="Up to 32 lowercase letters, digits or underscores." spellcheck="false">
+          <button class="primary">Search</button>
+          <button type="button" id="clearSearch">Clear</button>
+        </form>
+        <table aria-label="Players">
+          <thead><tr><th>Player</th><th>Access</th><th>Active sessions</th><th>Created</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty" hidden>No players found.</p>
+        <div class="bar pages">
+          <small id="page" role="status"></small>
+          <button id="previous">Previous</button>
+          <button id="next">Next</button>
+        </div>
+      </section>
+      <section id="audit" aria-labelledby="auditTab" hidden>
+        <p>Latest 50 admin events, newest first.</p>
+        <table aria-label="Audit log">
+          <thead><tr><th>Action</th><th>Account</th><th>Sessions revoked</th><th>Time</th></tr></thead>
+          <tbody id="events"></tbody>
+        </table>
+        <p id="noEvents" class="empty" hidden>No events yet.</p>
+      </section>
+      <section id="staff" aria-labelledby="staffTab" hidden>
+        <p>Support can read player and budget summaries. Operators can also revoke sessions and review reports.</p>
+        <form class="bar" id="grant">
+          <label for="grantRole">Role</label>
+          <select id="grantRole"><option value="support">Support</option><option value="operator">Operator</option></select>
+          <button class="primary">Issue token</button>
+        </form>
+        <table aria-label="Active staff tokens">
+          <thead><tr><th>Token ID</th><th>Role</th><th>Issued</th><th>Access</th></tr></thead>
+          <tbody id="grants"></tbody>
+        </table>
+        <p id="noStaff" class="empty" hidden>No active staff tokens.</p>
+      </section>
+      <section id="reports" aria-labelledby="reportsTab" hidden>
+        <p>Oldest 25 pending reports. Removing a message hides it from everyone. Dismissing a report keeps the message visible.</p>
+        <table aria-label="Reported messages">
+          <thead><tr><th>Message</th><th>Sender</th><th>Text</th><th>Reported</th><th>Decision</th></tr></thead>
+          <tbody id="cases"></tbody>
+        </table>
+        <p id="noReports" class="empty" hidden>No reports awaiting review.</p>
+      </section>
+      <section id="budget" aria-labelledby="budgetTab" hidden>
+        <p>Local USD estimates only. Reservations limit match capacity without charging money or starting virtual machines.</p>
+        <div class="budgetGrid">
+          <div id="balance">
+            <div class="bar">
+              <h2 id="period"></h2>
+              <span class="badge" id="mode"></span>
+            </div>
+            <dl>
+              <div><dt>Reserved</dt><dd id="reserved"></dd></div>
+              <div><dt>Remaining</dt><dd id="remaining"></dd></div>
+              <div><dt>Monthly cap</dt><dd id="monthly"></dd></div>
+            </dl>
+            <progress id="usage" aria-label="Reserved budget"></progress>
+            <p id="threshold" role="status"></p>
+            <p id="capacity"></p>
+            <small>Reservations and slots reset every month at 00:00 UTC. The policy stays in effect.</small>
+          </div>
+          <form id="policy" autocomplete="off">
+            <h2>Match policy</h2>
+            <label for="cap">Monthly cap (USD)</label>
+            <input id="cap" type="number" min="0" max="1000000" step="0.01" inputmode="decimal" required>
+            <label class="check"><input type="checkbox" id="enabled"> Limit matches to reserved slots</label>
+            <small>When enabled, new matches require a free slot. Existing matches can finish.</small>
+            <button>Review policy</button>
+          </form>
+          <form id="allocation" autocomplete="off">
+            <h2>Estimate capacity</h2>
+            <fieldset id="resources">
+              <label>Plan<select id="plan"><option value="shared">Shared</option><option value="dedicated">Dedicated</option></select></label>
+              <label>Units<input id="units" type="number" min="1" max="100" value="1" required></label>
+              <label>Storage (GiB)<input id="storage" type="number" min="0" max="100000" value="0" required></label>
+              <label>Egress (GiB)<input id="egress" type="number" min="0" max="100000" value="0" required></label>
+              <label>Backup (GiB)<input id="backup" type="number" min="0" max="100000" value="0" required></label>
+              <label class="check"><input type="checkbox" id="ha"> High availability</label>
+              <small>GiB totals cover all units. Standby doubles CPU, memory and database costs without adding slots.</small>
+              <button class="primary">Get estimate</button>
+            </fieldset>
+          </form>
+          <div id="estimate">
+            <h2 id="estimateTitle">Reservation</h2>
+            <p id="quoteHelp">Get an estimate to see costs and match slots for the rest of this UTC month. Full monthly rates apply.</p>
+            <div id="quote" hidden>
+              <p id="specs"></p>
+              <dl id="costs"></dl>
+              <div class="bar">
+                <strong id="total"></strong>
+                <button class="primary" id="reserve">Reserve slots</button>
+              </div>
+              <small id="terms" role="status"></small>
+            </div>
+          </div>
+        </div>
+        <div id="history">
+          <div class="bar">
+            <div>
+              <h2 id="eventHeading">Budget events</h2>
+              <small id="statementPage" role="status"></small>
+            </div>
+            <button id="export">Export page as JSON</button>
+          </div>
+          <p>All months, oldest first. Select an event to inspect its details.</p>
+          <table aria-label="Budget events">
+            <thead><tr><th>Event</th><th>UTC month</th><th>Cap</th><th>Added</th><th>Reserved</th><th>Slots</th><th>Local time</th></tr></thead>
+            <tbody id="statement"></tbody>
+          </table>
+          <div class="bar pages">
+            <button id="earlier">Previous</button>
+            <button id="later">Next</button>
+          </div>
+        </div>
+      </section>
+    </section>
+    <noscript>This console requires JavaScript.</noscript>
+  </main>
+
+  <dialog id="details" aria-labelledby="player">
+    <div class="bar">
+      <span class="eyebrow" id="identity"></span>
+      <button id="close" aria-label="Close player details" autofocus>×</button>
+    </div>
+    <h2 id="player"></h2>
+    <h3>Active sessions</h3>
+    <ul id="list"></ul>
+    <div class="bar actions">
+      <button id="revoke">Revoke all sessions</button>
+      <button id="access"></button>
+    </div>
+  </dialog>
+
+  <dialog id="eventDetails" aria-labelledby="eventTitle">
+    <div class="bar">
+      <h2 id="eventTitle">Budget event</h2>
+      <button id="closeEvent" aria-label="Close event details" autofocus>×</button>
+    </div>
+    <pre id="eventJson"></pre>
+  </dialog>
+
+  <dialog id="issued" aria-labelledby="issuedTitle">
+    <h2 id="issuedTitle"></h2>
+    <p>Copy this token now and share it privately. Closing this window clears the only displayed copy.</p>
+    <code id="issuedToken"></code>
+    <button id="closeIssued" class="primary" autofocus>Done</button>
+  </dialog>
+
+  <dialog id="confirmation" aria-labelledby="question" aria-describedby="impact">
+    <h2 id="question"></h2>
+    <p id="impact"></p>
+    <div class="bar actions">
+      <button id="cancel" autofocus>Cancel</button>
+      <button id="confirm"></button>
+    </div>
+  </dialog>
+</body>
+</html>

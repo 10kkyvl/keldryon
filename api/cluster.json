@@ -1,0 +1,20 @@
+{
+  "admin.nodes": {
+    "input": {},
+    "output": {
+      "nodes": [{
+        "name": "string", "region": "string", "node": "string", "generation": "number",
+        "slots": "number", "active": "number", "free": "number", "alive": "boolean",
+        "expires_at": "number", "drain_until": "number?", "overdue": "boolean"
+      }]
+    }
+  },
+  "admin.drain": {
+    "input": {"name": "string", "generation": "number", "seconds": "number"},
+    "output": {
+      "name": "string", "region": "string", "node": "string", "generation": "number",
+      "slots": "number", "active": "number", "free": "number", "alive": "boolean",
+      "expires_at": "number", "drain_until": "number?", "overdue": "boolean"
+    }
+  }
+}

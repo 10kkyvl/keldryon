@@ -1,0 +1,46 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - name: Check Rust, v1 fixtures, demo and package
+        run: python3 tools/check.py
+        env:
+          RUSTUP_TOOLCHAIN: stable
+      - name: Test migrations on disposable PostgreSQL
+        run: KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/postgres.py
+      - name: Check TypeScript clients and generated schemas
+        run: |
+          sdk_tools="$RUNNER_TEMP/alpha-sdk"
+          npm install --prefix "$sdk_tools" --no-fund --no-audit --ignore-scripts --no-save node-linux-x64@26.8.2 typescript@7.0.2
+          export PATH="$sdk_tools/node_modules/.bin:$PATH"
+          tsc --project sdk/tsconfig.json
+          node --test sdk/test.mjs sdk/compat.mjs
+          python3 -B tools/guest.py
+          KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/alpha.py sdk
+      - name: Exercise all operations and restore an isolated backup
+        run: |
+          export KELDRYON_PG_BIN="$(pg_config --bindir)"
+          python3 tools/alpha.py
+          python3 -B tools/cluster.py
+          python3 -B tools/arena.py
+          python3 -B tools/arena.py --isolation
+          python3 tools/rules.py
+          python3 tools/backup.py --test
+          python3 tools/recovery.py
+          python3 tools/failover.py
+          python3 tools/projects.py
+      - name: Verify the tests reject known deadline, admission and reward faults
+        run: KELDRYON_PG_BIN="$(pg_config --bindir)" python3 -B tools/probe.py --relay --game
+      - name: Rehearse offline release verification and revocation
+        run: |
+          python3 tools/releases.py --test
+          python3 tools/byos.py --test

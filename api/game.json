@@ -1,0 +1,57 @@
+{
+  "queue.join": {
+    "input": {"region": "string", "turn_seconds": "number", "max_win_gap?": "number", "ruleset?": "string"},
+    "output": {
+      "state": "string", "queue_id": "number?", "match_id": "number?",
+      "region": "string?", "turn_seconds": "number?", "expires_at": "number?"
+    }
+  },
+  "queue.cancel": {
+    "input": {"queue_id": "number"},
+    "output": {"cancelled": "boolean"}
+  },
+  "match.current": {
+    "input": {},
+    "output": {
+      "state": "string", "queue_id": "number?", "match_id": "number?",
+      "region": "string?", "turn_seconds": "number?", "expires_at": "number?"
+    }
+  },
+  "match.rules": {
+    "input": {"match_id": "number"},
+    "output": {"ruleset": "string"}
+  },
+  "match.route": {
+    "input": {"match_id": "number"},
+    "output": {
+      "node": "string", "owner": "string?", "epoch": "number", "expires_at": "number?"
+    }
+  },
+  "match.get": {
+    "input": {"match_id": "number"},
+    "output": {
+      "match_id": "number", "state": "string", "first_id": "number", "second_id": "number",
+      "first_ready": "boolean", "second_ready": "boolean", "turn_seconds": "number",
+      "expires_at": "number?", "turn_id": "number?", "version": "number",
+      "remaining": "number", "last_take": "number", "winner_id": "number?"
+    }
+  },
+  "match.ready": {
+    "input": {"match_id": "number", "accept": "boolean"},
+    "output": {
+      "match_id": "number", "state": "string", "first_id": "number", "second_id": "number",
+      "first_ready": "boolean", "second_ready": "boolean", "turn_seconds": "number",
+      "expires_at": "number?", "turn_id": "number?", "version": "number",
+      "remaining": "number", "last_take": "number", "winner_id": "number?"
+    }
+  },
+  "match.move": {
+    "input": {"match_id": "number", "version": "number", "take": "number"},
+    "output": {
+      "match_id": "number", "state": "string", "first_id": "number", "second_id": "number",
+      "first_ready": "boolean", "second_ready": "boolean", "turn_seconds": "number",
+      "expires_at": "number?", "turn_id": "number?", "version": "number",
+      "remaining": "number", "last_take": "number", "winner_id": "number?"
+    }
+  }
+}

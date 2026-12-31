@@ -1,0 +1,89 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    user: postgres
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [storage]
+    volumes:
+      - database:/var/lib/postgresql/data
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:mode=3777
+      - /docker-entrypoint-initdb.d:mode=1777
+    secrets: [db_password]
+    environment:
+      POSTGRES_DB: keldryon
+    # The bootstrap role is available to operators via the local socket only.
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        export POSTGRES_PASSWORD="$$(cat /proc/sys/kernel/random/uuid)"
+        export APP_PASSWORD="$$(cat /run/secrets/db_password)"
+        case "$$APP_PASSWORD" in *[!a-f0-9]*) exit 1 ;; esac
+        test "$${#APP_PASSWORD}" = 64
+        cat >/docker-entrypoint-initdb.d/01-role.sql <<'SQL'
+        \getenv password APP_PASSWORD
+        ALTER ROLE postgres PASSWORD NULL;
+        CREATE ROLE keldryon LOGIN PASSWORD :'password';
+        ALTER DATABASE keldryon OWNER TO keldryon;
+        SQL
+        exec docker-entrypoint.sh postgres -c log_min_error_statement=panic -c log_error_verbosity=terse
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, keldryon]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [storage, loopback]
+    ports:
+      - "127.0.0.1:${APP_PORT:-7350}:7350"
+    secrets: [db_password]
+    environment:
+      KELDRYON_CONTAINER: "1"
+      KELDRYON_ADMIN_TOKEN:
+      APP_DB: ${APP_DB:-keldryon}
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        case "$$APP_DB" in [!a-z]*|*[!a-z0-9_]*|'') exit 1 ;; esac
+        test "$${#APP_DB}" -le 63
+        password="$$(cat /run/secrets/db_password)"
+        case "$$password" in *[!a-f0-9]*) exit 1 ;; esac
+        test "$${#password}" = 64
+        export KELDRYON_DATABASE_URL="host=db dbname=$$APP_DB user=keldryon password=$$password"
+        keldryon migrate
+        exec keldryon
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/7350
+          printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          grep -q '^HTTP/1.1 200 ' <&3
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+secrets:
+  db_password:
+    file: ${DB_PASSWORD_FILE:?Set DB_PASSWORD_FILE to your private password file}
+
+volumes:
+  database:
+
+networks:
+  storage:
+    internal: true
+  loopback: {}

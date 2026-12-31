@@ -1,0 +1,104 @@
+{
+  "admin.budget": {
+    "input": {},
+    "output": {
+      "period": "string",
+      "revision": "number",
+      "enabled": "boolean",
+      "cap_cents": "number",
+      "reserved_cents": "number",
+      "remaining_cents": "number",
+      "threshold": "number",
+      "slots": "number",
+      "active": "number"
+    }
+  },
+  "admin.limit": {
+    "input": {
+      "revision": "number",
+      "enabled": "boolean",
+      "cap_cents": "number"
+    },
+    "output": {
+      "period": "string",
+      "revision": "number",
+      "enabled": "boolean",
+      "cap_cents": "number",
+      "reserved_cents": "number",
+      "remaining_cents": "number",
+      "threshold": "number",
+      "slots": "number",
+      "active": "number"
+    }
+  },
+  "admin.quote": {
+    "input": {
+      "plan": "string",
+      "units": "number",
+      "storage_gib": "number",
+      "egress_gib": "number",
+      "backup_gib": "number",
+      "ha": "boolean"
+    },
+    "output": {
+      "cpu_cents": "number",
+      "memory_cents": "number",
+      "db_cents": "number",
+      "storage_cents": "number",
+      "egress_cents": "number",
+      "backup_cents": "number",
+      "ha_cents": "number",
+      "total_cents": "number",
+      "cpu_milli": "number",
+      "memory_mib": "number",
+      "slots": "number"
+    }
+  },
+  "admin.reserve": {
+    "input": {
+      "revision": "number",
+      "period": "string",
+      "request_id": "string",
+      "allocation": {
+        "plan": "string",
+        "units": "number",
+        "storage_gib": "number",
+        "egress_gib": "number",
+        "backup_gib": "number",
+        "ha": "boolean"
+      },
+      "expected_cents": "number"
+    },
+    "output": {
+      "id": "number",
+      "request_id": "string",
+      "period": "string",
+      "amount_cents": "number",
+      "slots_added": "number"
+    }
+  },
+  "admin.statement": {
+    "input": {
+      "after?": "number"
+    },
+    "output": {
+      "events": [
+        {
+          "id": "number",
+          "period": "string",
+          "revision": "number",
+          "kind": "string",
+          "request_id": "string?",
+          "enabled": "boolean",
+          "cap_cents": "number",
+          "delta_cents": "number",
+          "reserved_cents": "number",
+          "slots": "number",
+          "details": "json",
+          "created_at": "number"
+        }
+      ],
+      "next": "number?"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "profile.get": {
+    "input": {"owner_id": "number"},
+    "output": {"owner_id": "number", "version": "number", "data": "json"}
+  },
+  "profile.put": {
+    "input": {"owner_id": "number", "version": "number", "data": "json"},
+    "output": {"owner_id": "number", "version": "number", "data": "json"}
+  },
+  "profile.delete": {
+    "input": {"owner_id": "number", "version": "number"},
+    "output": {"deleted": "boolean"}
+  },
+  "object.get": {
+    "input": {"owner_id": "number", "name": "string"},
+    "output": {"owner_id": "number", "name": "string", "version": "number", "data": "json", "public_read": "boolean"}
+  },
+  "object.put": {
+    "input": {"owner_id": "number", "name": "string", "version": "number", "data": "json", "public_read?": "boolean"},
+    "output": {"owner_id": "number", "name": "string", "version": "number", "data": "json", "public_read": "boolean"}
+  },
+  "object.delete": {
+    "input": {"owner_id": "number", "name": "string", "version": "number"},
+    "output": {"deleted": "boolean"}
+  },
+  "object.batch": {
+    "input": {
+      "request_id": "string",
+      "puts": [{"owner_id": "number", "name": "string", "version": "number", "data": "json", "public_read?": "boolean"}],
+      "deletes?": [{"owner_id": "number", "name": "string", "version": "number"}]
+    },
+    "output": {"request_id": "string", "versions": ["number"]}
+  },
+  "object.get_many": {
+    "input": {"owner_id": "number", "names": ["string"]},
+    "output": {"items": [{"owner_id": "number", "name": "string", "version": "number", "data": "json", "public_read": "boolean"}]}
+  },
+  "object.list": {
+    "input": {"owner_id": "number", "after?": "string", "limit?": "number"},
+    "output": {"items": [{"name": "string", "version": "number", "public_read": "boolean"}], "next": "string?"}
+  }
+}

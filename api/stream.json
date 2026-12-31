@@ -1,0 +1,6 @@
+{
+  "notification.wait": {
+    "input": {"after":"number"},
+    "output": {"cursor":"number","reset":"boolean","events":[{"id":"number","sender_id":"number","kind":"string","group_id":"number?","unread":"boolean"}]}
+  }
+}

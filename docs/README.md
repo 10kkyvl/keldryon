@@ -1,0 +1,31 @@
+# Keldryon documentation
+
+Start with the [three-client demo](../README.md#first-room). It runs on loopback and shuts down after checking message delivery and room isolation. All guides assume a trusted local development machine and synthetic data.
+
+## Choose a starting point
+
+| Goal | Run first | Next step |
+| --- | --- | --- |
+| Connect a client | [Guest tickets and WebSocket messages](protocol.md) | [TypeScript and Node](sdk.md) or [Godot scene](godot.md) |
+| Run a real-time match | [Two-player race without a database](arena.md) | [Assign a dedicated server and record the result](dispatch.md) |
+| Keep progress across restarts | [PostgreSQL setup and RPCs](api.md) | [Accounts, sign-in and sessions](auth.md), [profiles and saves](data.md) |
+| Let players find each other | [Matchmaking and turn-based play](game.md) | [Private lobbies](lobby.md), [parties](party.md), [rewards and standings](economy.md) |
+
+## Build a client
+
+- Connect [friends and groups](social.md) and handle [notification delivery](notifications.md).
+- Check [v1 compatibility](compatibility.md) before changing a message or regenerating the SDKs.
+- Use the [developer console](console.md) to inspect a game and manage staff access.
+
+## Run and measure a game
+
+- Review [architecture and limits](architecture.md) and [local Compose, backup and restore](operations.md).
+- Configure [regional workers and draining](cluster.md), [capacity and spending limits](budget.md) and [isolation between games](projects.md).
+- Measure [room delivery](benchmarks.md) and [match latency across two processes](multiload.md). These tests measure the local host.
+
+## Update and recover
+
+- Prepare [offline binary updates](releases.md) and [studio-controlled installation](byos.md). Rehearse [upgrades and rollback](upgrade.md).
+- Test [match failover](failover.md) and [restoration on a fresh installation](recovery.md).
+
+See the [changelog](../CHANGELOG.md), [security policy](../SECURITY.md), [privacy notice](../PRIVACY.md) and [contributor checks](../CONTRIBUTING.md).

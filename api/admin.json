@@ -1,0 +1,50 @@
+{
+  "admin.me": {
+    "input": {},
+    "output": {"role":"string","id":"number?"}
+  },
+  "admin.staff": {
+    "input": {},
+    "output": {"staff":[{"id":"number","role":"string","created_at":"number"}]}
+  },
+  "admin.grant": {
+    "input": {"role":"string"},
+    "output": {"id":"number","role":"string","token":"string"}
+  },
+  "admin.revoke_staff": {
+    "input": {"id":"number"},
+    "output": {"changed":"boolean"}
+  },
+  "admin.reports": {
+    "input": {},
+    "output": {"reports":[{"message_id":"number","sender_id":"number","text":"string","created_at":"number"}]}
+  },
+  "admin.resolve": {
+    "input": {"message_id":"number","decision":"string"},
+    "output": {"changed":"boolean"}
+  },
+  "admin.overview": {
+    "input": {},
+    "output": {"accounts":"number","disabled":"number","sessions":"number","waiting":"number","playing":"number","finished":"number"}
+  },
+  "admin.players": {
+    "input": {"prefix?":"string","after?":"number"},
+    "output": {"players":[{"id":"number","name":"string","disabled":"boolean","created_at":"number","sessions":"number"}],"next":"number?"}
+  },
+  "admin.sessions": {
+    "input":{"id":"number"},
+    "output":{"sessions":[{"id":"number","created_at":"number","expires_at":"number"}]}
+  },
+  "admin.access": {
+    "input":{"id":"number","disabled":"boolean"},
+    "output":{"disabled":"boolean","revoked":"number"}
+  },
+  "admin.revoke": {
+    "input":{"id":"number"},
+    "output":{"revoked":"number"}
+  },
+  "admin.audit": {
+    "input":{},
+    "output":{"events":[{"id":"number","action":"string","account_id":"number","created_at":"number","revoked":"number"}]}
+  }
+}

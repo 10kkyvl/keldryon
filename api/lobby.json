@@ -1,0 +1,41 @@
+{
+  "lobby.create": {
+    "input": {"capacity": "number"},
+    "output": {"lobby_id": "number"}
+  },
+  "lobby.current": {
+    "input": {},
+    "output": {"lobby_id": "number?"}
+  },
+  "lobby.get": {
+    "input": {"lobby_id": "number"},
+    "output": {
+      "lobby_id": "number", "capacity": "number", "owner_id": "number",
+      "members": [{"account_id": "number", "present": "boolean"}]
+    }
+  },
+  "lobby.invite": {
+    "input": {"lobby_id": "number", "account_id": "number"},
+    "output": {"invited": "boolean"}
+  },
+  "lobby.invitations": {
+    "input": {},
+    "output": {"invitations": [{"lobby_id": "number", "owner_id": "number", "expires_at": "number"}]}
+  },
+  "lobby.join": {
+    "input": {"lobby_id": "number"},
+    "output": {"lobby_id": "number"}
+  },
+  "lobby.heartbeat": {
+    "input": {"lobby_id": "number"},
+    "output": {"present": "boolean"}
+  },
+  "lobby.leave": {
+    "input": {"lobby_id": "number"},
+    "output": {"left": "boolean"}
+  },
+  "lobby.start": {
+    "input": {"lobby_id": "number", "region?": "string"},
+    "output": {"match_id": "number"}
+  }
+}

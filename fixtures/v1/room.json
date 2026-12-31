@@ -1,0 +1,32 @@
+[
+  {"client":1,"expect":{"event":"hello","id":1}},
+  {"client":2,"expect":{"event":"hello","id":2}},
+  {"client":3,"expect":{"event":"hello","id":3}},
+
+  {"client":1,"send":{"op":"create"},"expect":{"event":"joined","room":"R"}},
+  {"client":2,"send":{"op":"join","room":"R"},"expect":{"event":"joined","room":"R"}},
+  {"client":3,"send":{"op":"create"},"expect":{"event":"joined","room":"S"}},
+  {"client":1,"send":{"op":"say","room":"R","text":"hello"},"expect":{"event":"message","room":"R","from":1,"text":"hello"}},
+  {"client":2,"expect":{"event":"message","room":"R","from":1,"text":"hello"}},
+  {"client":3,"send":{"op":"say","room":"S","text":"control"},"expect":{"event":"message","room":"S","from":3,"text":"control"}},
+
+  {"client":2,"send":"{","expect":{"event":"error","code":"invalid_command"}},
+  {"client":2,"send":{"op":"invent"},"expect":{"event":"error","code":"invalid_command"}},
+  {"client":2,"send":{"op":"say","room":"R"},"expect":{"event":"error","code":"invalid_command"}},
+  {"client":2,"send":{"op":"join","room":42},"expect":{"event":"error","code":"invalid_command"}},
+  {"client":2,"send":{"op":"say","room":"R","from":1,"text":"forged"},"expect":{"event":"error","code":"invalid_command"}},
+  {"client":2,"send":{"op":"say","room":"R","text":""},"expect":{"event":"error","code":"invalid_text"}},
+  {"client":2,"send":{"op":"create"},"expect":{"event":"error","code":"already_joined"}},
+  {"client":3,"send":{"op":"say","room":"R","text":"outside"},"expect":{"event":"error","code":"not_member"}},
+
+  {"client":2,"send":{"op":"say","room":"R","text":"reply"},"expect":{"event":"message","room":"R","from":2,"text":"reply"}},
+  {"client":1,"expect":{"event":"message","room":"R","from":2,"text":"reply"}},
+  {"client":3,"send":{"op":"say","room":"S","text":"still here"},"expect":{"event":"message","room":"S","from":3,"text":"still here"}},
+  {"client":1,"send":{"op":"leave"},"expect":{"event":"left"}},
+  {"client":1,"send":{"op":"say","room":"R","text":"after leave"},"expect":{"event":"error","code":"not_member"}},
+  {"client":2,"send":{"op":"say","room":"R","text":"last"},"expect":{"event":"message","room":"R","from":2,"text":"last"}},
+  {"client":1,"send":{"op":"leave"},"expect":{"event":"left"}},
+  {"client":2,"send":{"op":"leave"},"expect":{"event":"left"}},
+  {"client":1,"send":{"op":"join","room":"R"},"expect":{"event":"error","code":"no_room"}},
+  {"client":3,"send":{"op":"leave"},"expect":{"event":"left"}}
+]

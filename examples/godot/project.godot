@@ -1,0 +1,17 @@
+config_version=5
+
+[application]
+config/name="Keldryon Pair"
+run/main_scene="res://pair.tscn"
+config/features=PackedStringArray("4.7")
+
+[display]
+window/size/viewport_width=540
+window/size/viewport_height=340
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.044, 0.062, 0.103, 1)
+
+[debug]
+file_logging/enable_file_logging=false

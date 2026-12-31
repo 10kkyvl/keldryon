@@ -1,0 +1,26 @@
+{
+  "admin.rule": {
+    "input": {"ruleset":"string","revision":"number","action":"string"},
+    "output": {"active":"number","in_use":"boolean"}
+  },
+  "match.revision": {
+    "input": {"match_id":"number"},
+    "output": {"ruleset":"string","revision":"number"}
+  },
+  "admin.allocate": {
+    "input": {"match_id":"number","server":"string"},
+    "output": {"match_id":"number","first_id":"number","second_id":"number","first_ticket":"string","second_ticket":"string","server_token":"string"}
+  },
+  "server.started": {
+    "input": {"match_id":"number"},
+    "output": {"started": "boolean"}
+  },
+  "arena.ticket": {
+    "input": {"match_id":"number"},
+    "output": {"server":"string","ticket":"string"}
+  },
+  "server.result": {
+    "input": {"match_id":"number","winner_id":"number","ticks":"number","simulation_ns":"number"},
+    "output": {"recorded":"boolean"}
+  }
+}

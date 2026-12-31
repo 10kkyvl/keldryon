@@ -1,0 +1,41 @@
+# Changes
+
+## 0.4.0 · Local preview
+
+- Added a [guide index](docs/README.md) and public checks for documentation drift. Run `python3 tools/docs.py` for a quick check or [test the regression checks](CONTRIBUTING.md#check-the-tests) in a disposable copy.
+- Added an optional regional registry, generation fencing, draining, per-worker capacity, a trusted SDK routing map and pinned revisions for existing and new games.
+- Added a [standalone real-time race](docs/arena.md) with two WebSocket players, one-use tickets, a bounded fixed clock, per-game accounting and a [dedicated worker handoff](docs/dispatch.md). Replaying the result cannot duplicate rewards.
+- Added two-stage secret changes and a local bridge for a trusted studio that authenticates its own players. Existing clients retain the original login and rotation operations.
+- Migrations 0016–0018 require the matching binary. Back up first and upgrade a separate copy. Exclude pending credentials, worker registrations and dispatches during restore. Reconfigure workers before accepting new games. For [rollback](docs/upgrade.md), stop writes, preserve later records separately and switch to the previous snapshot and binary.
+
+## 0.3.0 · Local preview
+
+- Added a frozen v1 compatibility check, a TypeScript guest client and a generated Godot client with a two-player scene. The [installed client](docs/compatibility.md) stays on v1.
+- Added linked test identities, atomic object batches with receipts, a private save slot example, temporary parties and cursor-based inbox delivery.
+- Added delegated support and operator credentials, chat reporting, muting and invitation blocking. The existing administrator key remains the owner key.
+- Added a second compiled counter rule, queue isolation by rule, a catalog and a first-win grant ledger. Existing verified wins receive one item per winner.
+- Migrations 0011–0015 require the matching server. Stop writers, back up before upgrading, migrate a restored copy and verify existing players, results and grants. For [rollback](docs/upgrade.md), stop new writes, preserve them separately and use the previous snapshot with its matching binary. Reissue staff grants after restoring an archive.
+
+- Match creation now checks lobby presence or the waiting ticket and available slots at the same instant, even after waiting on another transaction. Expired candidates are skipped in queue order.
+- Retrying an existing group invitation to an enabled account after a friendship ends returns `changed: false`. Friend requests and invitations wait for concurrent changes to the recipient's account status before sending a notification.
+- The SDK reports interrupted response bodies as transport errors with the HTTP status. It rejects out-of-range numbers inside nested JSON. The console keeps the last saved policy visible if history is unavailable and retains the reservation ID after an incomplete or unrelated receipt.
+- The fixes above retain their original response shapes. Regenerate both clients for the added operations.
+
+## 0.2.0 · Local preview
+
+- Added signed offline selection, rollback, local authorization, replay rejection and operator revocation. The application can run independently after revocation. See [studio operation](docs/byos.md) and [upgrade tests](docs/upgrade.md).
+- Added `match.route`, process-specific leases, fencing epochs and two-server failure drills. An active lease on another node returns `409 not_owner`. PostgreSQL rolls back an RPC transaction left idle for one second by a stalled writer. Read the route and the saved turn before acting.
+- Added five administrator operations, the Budget console tab, paginated JSON statements and project isolation checks. Limits are off by default. Enabling them enforces available slots at match creation. Prices are local examples. `429 capacity_full` and `409 budget_exceeded` are recoverable without purchasing anything.
+- Updated TypeScript schemas and the client for 64 operations. The existing guest wire protocol is unchanged.
+- Migrations 0009 and 0010 require the matching server. Stop all writers, take a backup with the previous build and migrate a restored copy. Start only the intended version against each database. For rollback, preserve new writes separately, stop the new processes and switch to the corresponding older snapshot and binary. Sessions and ownership leases are excluded from new backups. Reconcile budget events and credentials on restore.
+
+## 0.1.0 · Local prototype
+
+Initial local prototype with loopback health, one-use guest tickets, bounded WebSocket rooms, a self-checking demo and signal shutdown.
+
+- Active guests now expire 15 minutes after admission. Clients that previously kept a socket alive indefinitely must request a fresh ticket and rejoin. The server attempts close code 4001 (`session_expired`). No session or room survives a server restart. Reverting to the previous binary restores the previous timeout behavior.
+- Added language-neutral v1 request and response fixtures with decoder and loopback tests.
+- Added a schema version migration and an isolated PostgreSQL test. No application database is created or upgraded on startup.
+- Added an optional persistent Alpha with accounts, session revocation, versioned profiles and objects, friends, private group chat, notifications, lobbies, matchmaking, an authoritative two-player game and a transactional reward ledger.
+- Added JSON RPC schemas, generated TypeScript bindings, a local Web Console, a separate readiness probe, Compose and backup tooling, and a bounded relay benchmark. Guest clients can continue using the existing wire format without a database.
+- To upgrade an existing test database, stop writes, keep a pre-upgrade backup, and run `cargo run --locked -- migrate` with the intended database configured. Migrations 0002–0008 require the matching server. Roll back by restoring the previous snapshot to a separate database and running the corresponding binary. Newer writes stay in the upgraded database. Review old credentials and invalidate stale sessions before reuse.

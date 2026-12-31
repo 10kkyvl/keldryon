@@ -1,0 +1,102 @@
+{
+  "friend.block": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "friend.unblock": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "friend.blocks": {
+    "input": {},
+    "output": {"players": [{"player_id": "number", "blocked": "boolean", "muted": "boolean"}]}
+  },
+  "chat.mute": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "chat.unmute": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "chat.report": {
+    "input": {"group_id": "number", "message_id": "number"},
+    "output": {"received": "boolean"}
+  },
+  "friend.find": {
+    "input": {"name": "string"},
+    "output": {"id": "number", "name": "string"}
+  },
+  "friend.request": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "friend.accept": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "friend.decline": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "friend.remove": {
+    "input": {"player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "friend.list": {
+    "input": {},
+    "output": {"players": [{"id": "number", "name": "string", "state": "string"}]}
+  },
+  "group.create": {
+    "input": {"name": "string"},
+    "output": {"group_id": "number"}
+  },
+  "group.invite": {
+    "input": {"group_id": "number", "player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "group.accept": {
+    "input": {"group_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "group.decline": {
+    "input": {"group_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "group.list": {
+    "input": {},
+    "output": {"groups": [{"group_id": "number", "name": "string", "owner_id": "number", "invited": "boolean"}]}
+  },
+  "group.members": {
+    "input": {"group_id": "number"},
+    "output": {"members": [{"id": "number", "name": "string", "invited": "boolean"}]}
+  },
+  "group.kick": {
+    "input": {"group_id": "number", "player_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "group.leave": {
+    "input": {"group_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "group.disband": {
+    "input": {"group_id": "number"},
+    "output": {"changed": "boolean"}
+  },
+  "chat.send": {
+    "input": {"group_id": "number", "text": "string"},
+    "output": {"id": "number"}
+  },
+  "chat.list": {
+    "input": {"group_id": "number", "after?": "number"},
+    "output": {"messages": [{"id": "number", "sender_id": "number", "text": "string", "sent_at": "number"}]}
+  },
+  "notification.list": {
+    "input": {},
+    "output": {"unread": "number", "notifications": [{"id": "number", "sender_id": "number", "kind": "string", "group_id": "number?", "unread": "boolean"}]}
+  },
+  "notification.ack": {
+    "input": {"id": "number"},
+    "output": {"changed": "boolean"}
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "inventory.catalog": {
+    "input": {},
+    "output": {"items": [{"item": "string", "title": "string"}]}
+  },
+  "inventory.list": {
+    "input": {},
+    "output": {"items": [{"item": "string", "quantity": "number"}]}
+  },
+  "inventory.history": {
+    "input": {},
+    "output": {"grants": [{"item": "string", "quantity": "number", "achievement": "string", "match_id": "number", "granted_at": "number"}]}
+  },
+  "wallet.get": {
+    "input": {},
+    "output": {"coins": "number"}
+  },
+  "wallet.history": {
+    "input": {"limit?": "number", "before?": "number"},
+    "output": {
+      "items": [
+        {"id": "number", "match_id": "number", "coins": "number", "points": "number", "created_at": "string"}
+      ]
+    }
+  },
+  "leaderboard.top": {
+    "input": {"limit?": "number"},
+    "output": {
+      "items": [
+        {"rank": "number", "account_id": "number", "name": "string", "score": "number"}
+      ]
+    }
+  },
+  "leaderboard.me": {
+    "input": {},
+    "output": {"rank": "number?", "score": "number"}
+  }
+}
