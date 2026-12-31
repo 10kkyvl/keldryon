@@ -19,6 +19,7 @@ Example allocation for one shared unit with 10 GiB of storage, 5 GiB of egress a
 The quote is 550 + 80 + 10 + 15 = 655 cents. With a ceiling of 1,000 cents, this reserves one match slot and leaves 345 cents. A repeat under the same ID returns the first receipt. Another identical block under a fresh ID is refused with `409 budget_exceeded`. The [live SDK check](../sdk/smoke.mjs) also exercises the exact-cap case. The request uses the current returned period and revision.
 
 ```ts
+const allocation = {plan:"shared", units:1, storage_gib:10, egress_gib:5, backup_gib:5, ha:false};
 const policy = await admin.call("admin.budget", {});
 const quote = await admin.call("admin.quote", allocation);
 const request = {

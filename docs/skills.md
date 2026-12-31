@@ -9,6 +9,10 @@ Each skill is a small Markdown playbook for a coding agent working with your loc
 - [Godot](../skills/keldryon-godot/SKILL.md) walks through the two-player scene and engine checks.
 - [Game servers](../skills/keldryon-arena/SKILL.md) covers race simulation, seat admission and match settlement.
 
+## Download a bundle
+
+Choose English or Russian on the [skills page](https://10kkyvl.github.io/keldryon/skills/) before downloading the ZIP. Each archive includes the selected language as `SKILL.md` in each skill folder. Extract only the folders you want. Review local changes before replacing an installed copy.
+
 ## Install from a checkout
 
 Run from the [Keldryon repository](install.md). For agents that discover project skills in `.agents/skills`, copy one folder with its original name. The example skips existing files.

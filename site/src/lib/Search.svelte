@@ -1,7 +1,8 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { Search, X, CornerDownLeft } from '@lucide/svelte';
-  import { base } from './paths.js';
+  import { root } from './paths.js';
+  let { ru } = $props();
   let dialog, field;
   let shortcut = $state('Ctrl K');
   onMount(() => {
@@ -18,6 +19,12 @@
       return records.filter((r) =>
         [
           'Installation',
+          'Установка',
+          'Первое сохранение',
+          'Save your first profile',
+          'Комнаты WebSocket',
+          'Вход и сессии',
+          'Гонка в реальном времени',
           'WebSocket rooms',
           'TypeScript',
           'Authentication',
@@ -51,14 +58,16 @@
     dialog.showModal();
     field.focus();
     if (!records.length) {
-      message = 'Loading the search index…';
+      message = ru ? 'Загружаем индекс…' : 'Loading the search index…';
       try {
-        const res = await fetch(base + '/search.json');
+        const res = await fetch(root(ru) + '/search.json');
         if (!res.ok) throw Error();
         records = await res.json();
         message = '';
       } catch {
-        message = 'Search unavailable. Close and try again.';
+        message = ru
+          ? 'Поиск недоступен. Откройте его ещё раз.'
+          : 'Search unavailable. Close and try again.';
       }
     }
   }
@@ -82,20 +91,29 @@
 </script>
 
 <svelte:window onkeydown={key} />
-<button class="search" onclick={open} aria-label="Search documentation">
-  <Search size={17} /><span>Search</span><kbd>{shortcut}</kbd>
+<button
+  class="search"
+  onclick={open}
+  aria-label={ru ? 'Поиск по документации' : 'Search documentation'}
+>
+  <Search size={17} /><span>{ru ? 'Поиск' : 'Search'}</span><kbd>{shortcut}</kbd>
 </button>
-<dialog bind:this={dialog} aria-label="Search docs, skills and RPCs">
+<dialog
+  bind:this={dialog}
+  aria-label={ru ? 'Поиск по руководствам, навыкам и RPC' : 'Search docs, skills and RPCs'}
+>
   <div class="searchline">
     <Search size={21} /><input
       bind:this={field}
       type="search"
-      placeholder="Search guides, RPCs and AI skills"
-      aria-label="Search query"
+      placeholder={ru ? 'Руководства, RPC и навыки ИИ' : 'Search guides, RPCs and AI skills'}
+      aria-label={ru ? 'Поисковый запрос' : 'Search query'}
       bind:value={query}
       oninput={() => (selected = 0)}
     />
-    <button aria-label="Close search" onclick={() => dialog.close()}><X size={21} /></button>
+    <button aria-label={ru ? 'Закрыть поиск' : 'Close search'} onclick={() => dialog.close()}>
+      <X size={21} />
+    </button>
   </div>
   <div class="hits">
     {#each matches as item, i}
@@ -104,6 +122,11 @@
             size={14}
           />{/if}
       </a>
-    {:else}<p>{message || 'No matches. Try “rooms” or “match.move”.'}</p>{/each}
+    {:else}<p>
+        {message ||
+          (ru
+            ? 'Ничего не найдено. Попробуйте «комнаты» или «match.move».'
+            : 'No matches. Try “rooms” or “match.move”.')}
+      </p>{/each}
   </div>
 </dialog>

@@ -2,13 +2,13 @@
 
 Keldryon is a Rust backend for multiplayer games. Run a WebSocket room or a real-time race on your machine. Add PostgreSQL for sign-in, matchmaking, saves, social features and server-checked rewards.
 
-**Local alpha** · [Website](https://10kkyvl.github.io/keldryon/) · [Install](docs/install.md) · [Documentation](docs/README.md) · [API](https://10kkyvl.github.io/keldryon/api/) · [AI skills](docs/skills.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Changelog](CHANGELOG.md)
+**Local alpha** · [Website](https://10kkyvl.github.io/keldryon/) · [Русский](https://10kkyvl.github.io/keldryon/ru/) · [Install](docs/install.md) · [Lua, TypeScript, Go and Rust](docs/clients.md) · [Documentation](docs/README.md) · [API](https://10kkyvl.github.io/keldryon/api/) · [AI skills](docs/skills.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Changelog](CHANGELOG.md)
 
 Version 0.4.0 adds [regional placement and worker draining](docs/cluster.md), [studio sign-in](docs/auth.md) and [dedicated game servers](docs/dispatch.md). Use synthetic data on one trusted machine. Keep the server off the public internet.
 
 ## First room
 
-Install Git and stable Rust with Cargo (tested with 1.99.1). The first demo needs no database or configuration.
+Install Git and stable Rust with Cargo (tested with 1.99.1). The demo and `cargo test --locked` need no database or Python. The full check uses Python 3.11+ to run several tools and read Cargo manifests.
 
 ```sh
 git clone https://github.com/10kkyvl/keldryon.git

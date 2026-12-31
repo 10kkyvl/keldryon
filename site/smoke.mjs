@@ -1,4 +1,5 @@
 // Exercise the production bundle under its project path, including direct deep links.
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
@@ -89,8 +90,13 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForURL(host + base + '/api/match.move/');
   assert.equal(await page.locator('h1').textContent(), 'match.move');
-  const shape = await page.locator('.snippet pre').first().textContent();
+  assert((await page.locator('.rpc article p').first().innerText()).includes('sparks'));
+  const shape = await page.locator('.schema pre').first().textContent();
   assert.deepEqual(JSON.parse(shape), methods.find((m) => m.name === 'match.move').schema.input);
+  await button('Lua').click();
+  assert(
+    (await page.locator('.sample code').innerText()).startsWith('local result = rpc("match.move"')
+  );
   await page.getByLabel('Filter operations').fill('auth.login');
   await page.locator('aside a').getByText('auth.login', { exact: true }).click();
   await page.waitForURL(host + base + '/api/auth.login/');
@@ -101,7 +107,7 @@ try {
   await button('Copy request').first().click();
   assert((await copied()).startsWith('Use keldryon-start to run'));
   await button('Copy skill').first().click();
-  assert.equal(await copied(), skills[0].raw);
+  assert.equal(await copied(), skills()[0].raw);
   await page.setViewportSize({ width: 375, height: 810 });
   await open('/');
   await button('Blocked').click();
@@ -110,12 +116,72 @@ try {
   await button('Menu').click();
   await page.getByRole('navigation').getByText('Docs', { exact: true }).click();
   await button('Browse guides').click();
-  await page.locator('aside').getByText('Установка', { exact: true }).click();
-  await page.waitForURL(host + base + '/docs/install-ru/');
+  await page.locator('aside').getByText('Installation', { exact: true }).click();
+  await page.waitForURL(host + base + '/docs/install/');
+  const lang = async (expected, path) => {
+    await page.waitForURL(host + base + path);
+    assert.equal(await page.locator('html').getAttribute('lang'), expected);
+    assert.equal(
+      await page.locator('link[rel="canonical"]').getAttribute('href'),
+      origin + base + path.split('#')[0]
+    );
+  };
+  await page.locator('.language').click();
+  await lang('ru', '/ru/docs/install/');
+  await button('Все руководства').click();
+  await page.locator('aside').getByText('Первое сохранение', { exact: true }).click();
+  await lang('ru', '/ru/docs/clients/');
+  await page.locator('.sample button[aria-pressed="true"]').getByText('Lua').waitFor();
+  const sample = page.locator('.sample .snippet').last();
+  for (const [label, file] of [
+    ['Lua', 'profile.lua'],
+    ['TypeScript', 'profile.mts'],
+    ['Go', 'profile.go'],
+    ['Rust', 'rust/src/main.rs']
+  ]) {
+    await page.locator('.sample').getByRole('button', { name: label, exact: true }).click();
+    const code = readFileSync('../examples/http/' + file, 'utf8').trimEnd();
+    assert.equal(await sample.locator('code').textContent(), code);
+    await sample.locator('button').click();
+    assert.equal(await copied(), code);
+  }
+  await page.keyboard.press('Control+k');
+  const field = page.getByLabel('Поисковый запрос');
+  await field.fill('Установка');
+  await page.locator('.hits a').first().getByText('Установка', { exact: true }).waitFor();
+  assert(
+    await page
+      .locator('.hits a')
+      .evaluateAll((links) => links.every((l) => l.pathname.includes('/ru/')))
+  );
+  await field.fill('match.move');
+  await page.keyboard.press('Enter');
+  await lang('ru', '/ru/api/match.move/');
+  await page.locator('.sample button[aria-pressed="true"]').getByText('Rust').waitFor();
+  assert((await page.locator('.sample code').innerText()).includes('json!'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await lang('ru', '/ru/api/match.move/');
+  await open('/');
+  await lang('ru', '/ru/');
+  await button('Отказ').click();
+  assert((await trace.innerText()).includes('not_member'));
+  await open('/ru/skills/');
+  await button('Скопировать навык').first().click();
+  assert.equal(await copied(), skills(true)[0].raw);
+  await page.locator('.language').click();
+  await lang('en', '/skills/');
+  await open('/');
+  await lang('en', '/');
+  await open('/docs/install-ru/');
+  await lang('ru', '/ru/docs/install/');
   for (const url of [
     '/docs/api/',
     '/docs/sdk/',
-    '/docs/install-ru/',
+    '/ru/docs/api/',
+    '/ru/docs/sdk/',
+    '/ru/docs/clients/',
+    '/ru/changes/',
+    '/ru/api/server.result/',
     '/api/server.result/',
     '/skills/',
     '/changes/'
@@ -133,8 +199,17 @@ try {
   assert.equal(await theme(), 'dark');
   await button('Switch to light theme').click();
   assert.equal(await theme(), 'light');
+  await page.locator('.language').click();
+  await lang('ru', '/ru/');
+  await button('Меню').click();
+  await page.locator('nav').getByText('Примеры', { exact: true }).click();
+  await lang('ru', '/ru/docs/clients/#example');
+  await page.locator('.sample').getByRole('button', { name: 'Go', exact: true }).click();
+  assert((await sample.innerText()).includes('package main'));
   assert.deepEqual(errors, []);
-  console.log('Chrome desktop and mobile routes, animation, room example, search, copy, API and downloads OK');
+  console.log(
+    'Chrome EN/RU, four languages, desktop and mobile routes, animation, room example, search, copy, API and downloads OK'
+  );
 } finally {
   await browser.close();
   await server?.close();

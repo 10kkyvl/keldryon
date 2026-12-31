@@ -7,6 +7,9 @@
     <script>
       // Apply the saved choice before the first paint, including deep links.
       try {
+        if (location.pathname === '%sveltekit.assets%/' && localStorage.getItem('keldryon.lang') === 'ru') {
+          location.replace('%sveltekit.assets%/ru/' + location.search + location.hash);
+        }
         if (localStorage.getItem('keldryon.theme') === 'light') {
           document.documentElement.dataset.theme = 'light';
           document.querySelector('meta[name="theme-color"]').content = '#f9faf5';

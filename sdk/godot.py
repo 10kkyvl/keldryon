@@ -1,4 +1,4 @@
-"""Generate strict input/output models and RPC methods for Godot 4.7."""
+"""Generate strict input/output models and RPC methods for Godot 4.8."""
 
 import json
 

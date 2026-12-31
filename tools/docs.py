@@ -38,7 +38,17 @@ def check_overview(readme, migrations):
     index = root / "docs/README.md"
     guides = {p.name for p in index.parent.glob("*.md") if p != index}
     links = set(re.findall(r"\]\(([^/#)]+\.md)[#)]", index.read_text()))
+    guides.remove("install-ru.md")
     require(guides <= links, "Unindexed guides: " + ", ".join(sorted(guides - links)))
+    ru = index.parent / "ru"
+    ru_index = (ru / "README.md").read_text()
+    for file in guides:
+        path = "../install-ru.md" if file == "install.md" else file
+        require(
+            (ru / path).is_file() and f"]({path}" in ru_index,
+            "Missing Russian guide " + file,
+        )
+    require("Godot 4.8" in (index.parent / "godot.md").read_text(), "Godot guide drift")
 
 
 def main():
@@ -58,13 +68,20 @@ def main():
                 dest.is_relative_to(root) and dest.is_file(),
                 "Broken relative link in " + file.name,
             )
-        if file.name == "SKILL.md" and file.is_relative_to(root / "skills"):
+        if file.name in {"SKILL.md", "SKILL.ru.md"} and file.is_relative_to(
+            root / "skills"
+        ):
+            ru = file.name == "SKILL.ru.md"
+            listing = "docs/ru/skills.md" if ru else "docs/skills.md"
+            parent = "../.." if ru else ".."
+            sibling = "SKILL.md" if ru else "SKILL.ru.md"
             require(
                 re.fullmatch(r"keldryon-[a-z-]+", file.parent.name)
                 and body.startswith(f"---\nname: {file.parent.name}\ndescription: ")
                 and "\nlicense: Apache-2.0\n---\n" in body
-                and f"](../skills/{file.parent.name}/SKILL.md)"
-                in (root / "docs/skills.md").read_text(),
+                and file.with_name(sibling).is_file()
+                and f"]({parent}/skills/{file.parent.name}/{file.name})"
+                in (root / listing).read_text(),
                 "Invalid or unlisted public skill",
             )
         elif file.name == "SKILL.md":

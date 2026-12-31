@@ -1,4 +1,4 @@
-# Runtime for the generated Godot 4.7 operations. All credentials stay in memory.
+# Runtime for the generated Godot 4.8 operations. All credentials stay in memory.
 extends Node
 
 const MAX_SAFE := 9007199254740991

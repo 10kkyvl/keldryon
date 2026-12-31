@@ -6,6 +6,7 @@ from functools import partial
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -103,7 +104,9 @@ def play(engine, show, folder, root, env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engine", default="godot", help="Godot 4.7.2 executable")
+    parser.add_argument(
+        "--engine", default="godot", help="Godot 4.8 stable or 4.7.2 executable"
+    )
     parser.add_argument("--require-engine", action="store_true")
     parser.add_argument(
         "--show", action="store_true", help="show both automated game windows"
@@ -129,9 +132,11 @@ def main():
     version = (
         subprocess.check_output([engine, "--version"], timeout=10).decode().strip()
     )
-    if not version.startswith("4.7.2."):
-        raise SystemExit("Expected Godot 4.7.2")
-    print("Running Godot 4.7.2", flush=True)
+    # The first stable release omits the patch number (4.8.stable).
+    stable = re.match(r"^(4\.8(?:\.\d+)?|4\.7\.2)\.stable(?:\.|$)", version)
+    if not stable:
+        raise SystemExit("Expected Godot 4.8 stable or 4.7.2 stable")
+    print(f"Running Godot {stable[1]}", flush=True)
     postgres.disposable(partial(play, engine, args.show))
 
 

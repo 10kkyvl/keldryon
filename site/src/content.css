@@ -597,3 +597,189 @@ summary {
     transform: none;
   }
 }
+
+/* Reading rhythm and a small pixel bookmark shared with the game art. */
+.language {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: 650 14px var(--mono);
+  min-height: 42px;
+}
+.language:hover {
+  color: var(--pine);
+}
+.bar {
+  gap: clamp(18px, 3.8vw, 66px);
+}
+.bar .tools {
+  gap: 18px;
+}
+:lang(ru):is(h1, h2, h3) {
+  letter-spacing: -0.032em;
+  line-height: 1.18;
+}
+:lang(ru).hero h1 {
+  letter-spacing: -0.048em;
+  line-height: 1.05;
+  font-size: clamp(58px, 6.1vw, 96px);
+}
+.hero-content p,
+.reading p {
+  text-wrap: pretty;
+}
+.docgrid .docbar {
+  font: 600 13px var(--display);
+}
+.docgrid .docbar > :first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--pine);
+}
+.docgrid .docbar > :first-child::before {
+  content: '';
+  width: 10px;
+  height: 14px;
+  background: linear-gradient(#ffbd68 0 22%, #ee8347 22%);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    80% 100%,
+    80% 86%,
+    60% 86%,
+    60% 72%,
+    40% 72%,
+    40% 86%,
+    20% 86%,
+    20% 100%,
+    0 100%
+  );
+}
+.docgrid aside h3 {
+  letter-spacing: 0;
+}
+.docgrid aside a {
+  padding-block: 7px;
+  line-height: 1.45;
+}
+.docgrid aside a.active {
+  border-radius: 2px 5px 5px 2px;
+  box-shadow: inset 3px 0 var(--pine);
+}
+.docgrid .reading {
+  max-width: 80ch;
+}
+.reading article h2 {
+  line-height: 1.24;
+}
+.reading article h1 + p {
+  font-size: 1.09em;
+}
+.reading article li::marker {
+  color: var(--pine);
+  font-weight: 700;
+}
+.toc a.current {
+  color: var(--pine);
+  font-weight: 750;
+}
+#example h2 {
+  font-size: 1.75rem;
+}
+.types {
+  color: var(--muted);
+}
+.code-bar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.code-bar .copy {
+  min-height: 28px;
+}
+.request {
+  flex-wrap: wrap;
+}
+.request code {
+  min-width: 0;
+}
+button:active,
+.btn:active {
+  transform: translateY(1px);
+}
+.shelltabs button:hover {
+  color: var(--pine);
+}
+@media (max-width: 1120px) {
+  .bar {
+    gap: 22px;
+  }
+  .bar nav {
+    gap: 18px;
+  }
+  .bar .tools {
+    gap: 10px;
+  }
+  .bar .search kbd {
+    display: none;
+  }
+}
+@media (max-width: 930px) {
+  :lang(ru).hero h1 {
+    font-size: clamp(46px, 9.1vw, 74px);
+  }
+  .bar .tools {
+    gap: 13px;
+  }
+}
+@media (max-width: 620px) {
+  .bar .tools {
+    gap: 3px;
+  }
+  .bar .language {
+    width: 40px;
+  }
+  .bar .language svg,
+  .bar .github {
+    display: none;
+  }
+  :lang(ru).hero h1 {
+    font-size: clamp(42px, 12.2vw, 69px);
+  }
+  .docgrid .docbar {
+    margin-bottom: 16px;
+  }
+  .reading article h1 {
+    font-size: clamp(1.8rem, 7vw, 2.1rem);
+  }
+  .reading article h2,
+  #example h2 {
+    font-size: 1.45rem;
+  }
+  .reading article p {
+    line-height: 1.7;
+  }
+  .code-bar {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .reading article .code-bar {
+    padding: 7px 12px;
+  }
+}
+@media (max-width: 370px) {
+  .bar {
+    gap: 6px;
+  }
+  .bar .tools {
+    gap: 0;
+  }
+  .bar .tools > * {
+    width: 36px;
+  }
+  .bar .brand {
+    font-size: 19px;
+  }
+}

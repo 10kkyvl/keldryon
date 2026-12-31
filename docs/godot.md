@@ -1,6 +1,6 @@
 # Two local Godot players
 
-Use Godot **4.7.2** (standard edition), Python 3.11+ and the
+Use Godot 4.8 stable or 4.7.2 (standard edition), Python 3.11+ and the
 [PostgreSQL 16 tools](../CONTRIBUTING.md). From the repository root run
 
 ```sh
@@ -8,7 +8,12 @@ cargo build --locked
 python3 -B tools/godot.py --require-engine
 ```
 
-If `godot` is outside PATH, pass `--engine` followed by the executable.
+If `godot` is outside PATH, pass `--engine` followed by the executable. On macOS, for an app named `Godot 4.8.app` in Downloads, use
+
+```sh
+python3 -B tools/godot.py --require-engine --engine "$HOME/Downloads/Godot 4.8.app/Contents/MacOS/Godot"
+```
+
 The default starts two headless processes. Add `--show` to watch both
 windows play automatically on a desktop. The launcher checks generated
 models even when the engine is absent. Without `--require-engine` a missing

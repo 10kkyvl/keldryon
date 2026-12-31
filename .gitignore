@@ -23,3 +23,4 @@ __pycache__/
 /site/build/
 /site/.vite/
 /site/generated/
+/examples/http/rust/target/

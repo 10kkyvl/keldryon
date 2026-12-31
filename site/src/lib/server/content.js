@@ -1,95 +1,63 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import MarkdownIt from 'markdown-it';
+import { menu } from './menu.js';
+import { descriptions } from './descriptions.js';
 import GithubSlugger from 'github-slugger';
-import { base, repo, guide, operation } from '../paths.js';
+import { root as prefix, repo, guide, operation } from '../paths.js';
 
 const root = resolve('..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const list = (path) => readdirSync(resolve(root, path)).sort();
 export const version = read('Cargo.toml').match(/^version = "([^"]+)"/m)[1];
 export const room = JSON.parse(read('fixtures/v1/room.json'));
-export const groups = [
-  [
-    'Start here',
-    { '': 'Overview', install: 'Installation', 'install-ru': 'Установка', skills: 'AI setup' }
-  ],
-  [
-    'Connect clients',
-    {
-      protocol: 'WebSocket rooms',
-      sdk: 'TypeScript',
-      godot: 'Godot',
-      compatibility: 'Client compatibility'
-    }
-  ],
-  [
-    'Build a game',
-    {
-      api: 'Persistent API',
-      auth: 'Authentication',
-      data: 'Profiles & saves',
-      game: 'Matchmaking',
-      lobby: 'Private lobbies',
-      party: 'Parties',
-      social: 'Friends & groups',
-      notifications: 'Notifications',
-      economy: 'Rewards & standings'
-    }
-  ],
-  [
-    'Run servers',
-    {
-      arena: 'Real-time race',
-      dispatch: 'Dedicated servers',
-      cluster: 'Regional workers',
-      console: 'Developer console',
-      budget: 'Spending limits',
-      projects: 'Project isolation'
-    }
-  ],
-  [
-    'Operate & recover',
-    {
-      operations: 'Docker & backups',
-      failover: 'Failover',
-      recovery: 'Restore a game',
-      releases: 'Offline updates',
-      byos: 'Studio-owned hosts',
-      upgrade: 'Upgrade & rollback'
-    }
-  ],
-  [
-    'Under the hood',
-    { architecture: 'Architecture', benchmarks: 'Relay benchmarks', multiload: 'Two-server latency' }
-  ]
-];
-export const guides = groups.flatMap(([section, items]) =>
-  Object.entries(items).map(([id, label]) => ({
-    id,
-    label,
-    section,
-    file: `docs/${id || 'README'}.md`,
-    url: guide(id)
-  }))
-);
-if (list('docs').filter((f) => f.endsWith('.md')).length !== guides.length)
-  throw Error('Reconcile guide navigation with docs/*.md');
+export const guides = (ru = false) =>
+  menu(ru).flatMap(([section, items]) =>
+    Object.entries(items).map(([id, label]) => ({
+      id,
+      label,
+      section,
+      file:
+        ru && id === 'install' ? 'docs/install-ru.md' : `docs/${ru ? 'ru/' : ''}${id || 'README'}.md`,
+      url: guide(id, ru)
+    }))
+  );
+for (const dir of ['docs', 'docs/ru']) {
+  const known = [...guides(), ...guides(true), { file: 'docs/ru/changes.md' }].map((g) => g.file);
+  for (const name of list(dir))
+    if (name.endsWith('.md') && !known.includes(dir + '/' + name))
+      throw Error('Missing navigation: ' + dir + '/' + name);
+}
 
 const skillGuide = read('docs/skills.md');
-export const skills = list('skills')
-  .map((id) => {
-    if (!/^keldryon-[a-z-]+$/.test(id)) throw Error('Unexpected skill directory');
-    const file = `skills/${id}/SKILL.md`;
-    const raw = read(file);
-    const match = raw.match(
-      /^---\nname: ([a-z-]+)\ndescription: ([^:\n]+)\nlicense: Apache-2\.0\n---\n\n# (.+)\n/
-    );
-    if (!match || match[1] !== id) throw Error('Invalid public skill ' + id);
-    return { id, file, raw, title: match[3], description: match[2], url: `${base}/skills/#${id}` };
-  })
-  .sort((a, b) => skillGuide.indexOf(a.file) - skillGuide.indexOf(b.file));
+export const skills = (ru = false) =>
+  list('skills')
+    .map((id) => {
+      if (!/^keldryon-[a-z-]+$/.test(id)) throw Error('Unexpected skill directory');
+      const file = `skills/${id}/SKILL.md`;
+      const source = ru ? file.replace('SKILL.md', 'SKILL.ru.md') : file;
+      const raw = read(source);
+      const match = raw.match(
+        /^---\nname: ([a-z-]+)\ndescription: ([^:\n]+)\nlicense: Apache-2\.0\n---\n\n# (.+)\n/
+      );
+      if (!match || match[1] !== id) throw Error('Invalid public skill ' + id);
+      return {
+        id,
+        file,
+        source,
+        raw,
+        title: match[3],
+        description: match[2],
+        url: `${prefix(ru)}/skills/#${id}`
+      };
+    })
+    .sort((a, b) => skillGuide.indexOf(a.file) - skillGuide.indexOf(b.file));
 
+export function describe(name, ru) {
+  const text = descriptions[name]?.[ru ? 1 : 0];
+  if (!text) throw Error('Missing operation description: ' + name);
+  return text;
+}
 export const methods = list('api')
   .filter((f) => f.endsWith('.json'))
   .flatMap((f) =>
@@ -102,24 +70,33 @@ export const methods = list('api')
   );
 if (new Set(methods.map((m) => m.name)).size !== methods.length) throw Error('Duplicate RPC');
 
-function link(from, href) {
+const targets = new Map();
+export function link(from, href, ru = false) {
   if (href.startsWith('https://') || href.startsWith('#')) return href;
   const [path, anchor] = href.split('#');
   const target = posix.normalize(posix.join(posix.dirname(from), path));
-  const local = guides.find((g) => g.file === target) || skills.find((s) => s.file === target);
+  if (!targets.has(ru))
+    targets.set(
+      ru,
+      new Map([...guides(ru), ...skills(ru)].map((item) => [item.source || item.file, item]))
+    );
+  const local = targets.get(ru).get(target);
   const url =
-    local?.url || (target === 'CHANGELOG.md' ? base + '/changes/' : repo + '/blob/main/' + target);
+    local?.url ||
+    (['CHANGELOG.md', 'docs/ru/changes.md'].includes(target)
+      ? prefix(ru) + '/changes/'
+      : repo + '/blob/main/' + target);
   return url + (anchor ? '#' + anchor : '');
 }
 
 const md = new MarkdownIt({ html: false });
 md.renderer.rules.table_open = () => '<div class="scroll-table"><table>';
 md.renderer.rules.table_close = () => '</table></div>';
-md.renderer.rules.fence = (tokens, i) => {
+md.renderer.rules.fence = (tokens, i, opts, env) => {
   const { info, content } = tokens[i];
-  return `<div class="snippet"><div class="code-bar"><span>${md.utils.escapeHtml(info || 'text')}</span><button type="button" data-copy>Copy</button></div><pre><code>${md.utils.escapeHtml(content.trimEnd())}</code></pre></div>`;
+  return `<div class="snippet"><div class="code-bar"><span>${md.utils.escapeHtml(info === 'sh' ? (env.ru ? 'Терминал' : 'Terminal') : info === 'text' ? (env.ru ? 'Текст' : 'Text') : info || '')}</span><button type="button" data-copy>${env.ru ? 'Копировать' : 'Copy'}</button></div><pre><code>${md.utils.escapeHtml(content.trimEnd())}</code></pre></div>`;
 };
-export function article(record) {
+export function article(record, ru = false) {
   const raw = read(record.file);
   const toc = [];
   const slugger = new GithubSlugger();
@@ -128,7 +105,8 @@ export function article(record) {
   if (tokens[0].tag !== 'h1') throw Error('Missing title in ' + record.file);
   for (const [i, token] of tokens.entries()) {
     for (const child of token.children || []) {
-      if (child.type === 'link_open') child.attrSet('href', link(record.file, child.attrGet('href')));
+      if (child.type === 'link_open')
+        child.attrSet('href', link(record.file, child.attrGet('href'), ru));
     }
     if (token.type !== 'heading_open') continue;
     const text = tokens[i + 1].children.map((c) => c.content).join('');
@@ -136,17 +114,32 @@ export function article(record) {
     token.attrSet('id', id);
     if (token.tag === 'h2') toc.push({ text, id });
   }
-  return { ...record, title, toc, html: md.renderer.render(tokens, md.options, {}) };
+  const render = (part) => md.renderer.render(part, md.options, { ru });
+  // The runnable program follows prerequisites, before troubleshooting.
+  if (record.id === 'clients') {
+    const pos = tokens.findIndex((t) => t.attrGet('id') === toc[1].id);
+    toc.splice(1, 0, { id: 'example', text: ru ? 'Сохранение уровня' : 'Save a level' });
+    return {
+      ...record,
+      title,
+      toc,
+      html: render(tokens.slice(0, pos)),
+      after: render(tokens.slice(pos))
+    };
+  }
+  return { ...record, title, toc, html: render(tokens) };
 }
 
-export function searchIndex() {
+export function searchIndex(ru = false) {
   return [
-    ...guides.flatMap((g) =>
+    ...guides(ru).flatMap((g) =>
       read(g.file)
         .split(/^## /m)
         .map((part, i) => {
           const [title, ...body] = part.split('\n');
-          const fragment = i ? '#' + article(g).toc[i - 1].id : '';
+          const fragment = i
+            ? '#' + article(g, ru).toc.filter((t) => t.id !== 'example')[i - 1].id
+            : '';
           return {
             title: i ? title : g.label,
             type: i ? g.label : g.section,
@@ -155,7 +148,17 @@ export function searchIndex() {
           };
         })
     ),
-    ...methods.map((m) => ({ title: m.name, type: 'RPC', url: m.url, body: m.module })),
-    ...skills.map((s) => ({ title: s.title, type: 'AI skill', url: s.url, body: s.description }))
+    ...methods.map((m) => ({
+      title: m.name,
+      type: 'RPC',
+      url: operation(m.name, ru),
+      body: describe(m.name, ru)
+    })),
+    ...skills(ru).map((s) => ({
+      title: s.title,
+      type: ru ? 'Навык ИИ' : 'AI skill',
+      url: s.url,
+      body: s.description
+    }))
   ];
 }

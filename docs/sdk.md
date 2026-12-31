@@ -4,7 +4,7 @@ The [client](../sdk/index.ts) covers all persistent RPC operations. Use Node 26
 with its built-in TypeScript support and Fetch. No package installation, build or
 runtime dependencies are needed. Run from the repository root. Keep the server
 and SDK on the same machine and use synthetic accounts on a disposable database.
-For Godot 4.7 see the [generated client and two-player scene](godot.md).
+For Godot 4.8 see the [generated client and two-player scene](godot.md).
 
 ## Guest rooms without PostgreSQL
 

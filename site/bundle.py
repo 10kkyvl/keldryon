@@ -6,7 +6,11 @@ import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 folder = Path("generated")
-files = sys.argv[1:]
+if sys.argv[1] == "ru":
+    folder /= "ru"
+elif sys.argv[1] != "en":
+    raise ValueError("Unknown language")
+files = sys.argv[2:]
 if not files or not all(
     re.fullmatch(r"skills/keldryon-[a-z-]+/SKILL.md", f) for f in files
 ):

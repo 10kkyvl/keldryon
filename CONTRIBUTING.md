@@ -73,7 +73,7 @@ python3 -B tools/godot.py --require-engine
 python3 -B tools/console_roles.py
 ```
 
-The [guest client](docs/sdk.md) uses Node 26. The expiry check waits out a real unused ticket. The SDK check covers installed and current clients, slots and inbox delivery. The [Godot check](docs/godot.md) requires Godot 4.7.2 on PATH or an explicit `--engine` path. The optional console drill needs Node with Playwright and its Chromium browser. Set `CHROMIUM_EXECUTABLE` to use a trusted local Chromium. It uses a temporary database and headless browser.
+The [guest client](docs/sdk.md) uses Node 26. The expiry check waits out a real unused ticket. The SDK check covers installed and current clients, slots and inbox delivery. The [Godot check](docs/godot.md) requires Godot 4.8 stable or 4.7.2 on PATH or an explicit `--engine` path. The optional console drill needs Node with Playwright and its Chromium browser. Set `CHROMIUM_EXECUTABLE` to use a trusted local Chromium. It uses a temporary database and headless browser.
 
 ## Workers, login and dedicated games
 
@@ -95,6 +95,17 @@ python3 -B tools/match_cost.py
 
 The [cluster drill](docs/cluster.md) uses private local listeners. The [dispatch check](docs/dispatch.md) runs each gameplay process with an empty environment. The full Alpha run also links studio subjects and plays a regional race. The SDK scenario needs Node 26 and injects lost replies around live calls. The [upgrade drill](docs/upgrade.md) accepts a verified previous 0.3.0 binary with `--from-version 0.3.0`.
 
+## Check the HTTP examples
+
+For a quick Rust check use `cargo test --locked`. The full suite reads Cargo manifests with Python's `tomllib` (3.11+). To test the published [profile examples](docs/clients.md), install PostgreSQL 16 tools, Node 26, Go 1.26 and Lua 5.4 with LuaSocket and dkjson. Set `KELDRYON_PG_BIN` if the database tools are outside PATH.
+
+```sh
+cargo build --locked
+python3 -B tools/examples.py
+```
+
+This runs the four clients on a disposable local server, verifies saved profiles and checks logout. To run only one, pass `lua`, `ts`, `go` or `rust`. After installing the site dependencies, run `node test-calls.mjs` from `site/`. This second test records the generated calls locally and compares them with the schemas and each other. It does not execute the operations against a server.
+
 ## Documentation site
 
 The [Keldryon website](https://10kkyvl.github.io/keldryon/) is a static SvelteKit project in `site/`. Use Node 26.8.2, npm, Python 3.11+ and Google Chrome. The smoke test uses an isolated headless profile.
@@ -109,9 +120,9 @@ npm run preview
 
 Open the printed local address under `/keldryon/`. Restart preview after rebuilding. For interactive UI edits use `npm run dev`. Rebuild after changing server-side Markdown, templates, schemas or downloadable files.
 
-- Edit [guide sources](docs/README.md) and add each new guide to the index and `site/src/lib/server/content.js`. Keep heading links stable. The site generates a searchable page for each operation in `api/*.json`.
+- Edit [guide sources](docs/README.md) and add a corresponding guide in `docs/ru/`. Update both indexes and `site/src/lib/server/menu.js`. Keep heading links stable. For each operation in `api/*.json` update both summaries in `site/src/lib/server/descriptions.js` and check argument examples in `calls.js`. Use the profile programs in `examples/http/` as the source for complete runnable examples.
 - The interactive room walkthrough uses selected messages from [the v1 fixture](fixtures/v1/room.json). Keep its senders, recipients and example steps aligned with the [room protocol](docs/protocol.md). The walkthrough runs in the browser without opening a socket.
-- Edit [public skills](docs/skills.md) under `skills/keldryon-*/SKILL.md`. Keep the folder and frontmatter names identical, the description specific and the instructions safe with synthetic data. Add the guide link and check the download. Each build includes the Markdown, a ZIP with the license, and text indexes for assistants.
+- Edit [public skills](docs/skills.md) under `skills/keldryon-*/SKILL.md` and `SKILL.ru.md`. Keep the folder and frontmatter names identical, the description specific and the instructions safe with synthetic data. Add the guide link and check the download. Each build includes the Markdown, a ZIP with the license, and text indexes for assistants.
 - Commit sources and the npm lockfile. The [workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/check.yml) checks pull requests and pushes. Only the current main revision in the upstream repository can publish `site/build` to GitHub Pages after both CI jobs pass. A failed check leaves the existing site in place. To roll back a published change, revert the affected source commit and pass the same checks. After deployment run `node smoke.mjs --published` from `site/`.
 
 Website assets include locally served fonts and icons. Their notices ship with the generated site. Keep the site free of credentials, telemetry and real player data.

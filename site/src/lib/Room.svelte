@@ -2,39 +2,71 @@
   import { ArrowRight, ArrowUpRight } from '@lucide/svelte';
   import { guide, repo } from './paths.js';
 
-  let { frames } = $props();
-  const steps = [
-    [
-      'Create',
-      'The server creates a room and puts player 1 in it. R stands for the random code it returns.'
-    ],
-    [
-      'Join',
-      'Player 2 joins with the code from player 1. Both players can now send messages to the room.'
-    ],
-    [
-      'Send',
-      'Both players get the message, including the sender. The server supplies the sender’s ID.'
-    ],
-    [
-      'Blocked',
-      'Player 3 is in a different room. Only player 3 gets the error. No message reaches room R.'
-    ],
-    [
-      'Leave',
-      'Player 2 leaves the room and stays connected. The room code expires when the last player leaves.'
-    ]
-  ];
+  let { frames, ru } = $props();
+  let steps = $derived(
+    ru
+      ? [
+          [
+            'Создать',
+            'Сервер создаёт комнату и добавляет в неё первого игрока. Вместо R сервер вернёт случайный код.'
+          ],
+          [
+            'Войти',
+            'Второй игрок вводит код, полученный от первого. Теперь оба могут писать в комнату.'
+          ],
+          [
+            'Отправить',
+            'Оба игрока получают сообщение, в том числе сам отправитель. Его номер подставляет сервер.'
+          ],
+          [
+            'Отказ',
+            'Третий игрок состоит в другой комнате. Только он видит ошибку. В комнату R сообщение не попадёт.'
+          ],
+          [
+            'Выйти',
+            'Второй игрок вышел из комнаты. Соединение осталось открытым. Когда выйдет последний игрок, код перестанет работать.'
+          ]
+        ]
+      : [
+          [
+            'Create',
+            'The server creates a room and puts player 1 in it. R stands for the random code it returns.'
+          ],
+          [
+            'Join',
+            'Player 2 joins with the code from player 1. Both players can now send messages to the room.'
+          ],
+          [
+            'Send',
+            'Both players get the message, including the sender. The server supplies the sender’s ID.'
+          ],
+          [
+            'Blocked',
+            'Player 3 is in a different room. Only player 3 gets the error. No message reaches room R.'
+          ],
+          [
+            'Leave',
+            'Player 2 leaves the room and stays connected. The room code expires when the last player leaves.'
+          ]
+        ]
+  );
   let active = $state(2);
   let frame = $derived(frames[active]);
 </script>
 
 <section class="wrap room" aria-labelledby="room-title">
   <div class="heading">
-    <h2 id="room-title">Inside a room</h2>
-    <a class="link" href={guide('protocol')}>WebSocket guide <ArrowRight size={16} /></a>
+    <h2 id="room-title">{ru ? 'Как работает комната' : 'Inside a room'}</h2>
+    <a class="link" href={guide('protocol', ru)}>
+      {ru ? 'Протокол WebSocket' : 'WebSocket guide'}
+      <ArrowRight size={16} />
+    </a>
   </div>
-  <div class="timeline" role="group" aria-label="Choose a step in the room example">
+  <div
+    class="timeline"
+    role="group"
+    aria-label={ru ? 'Выберите действие игрока' : 'Choose a step in the room example'}
+  >
     {#each steps as [label], i}
       <button aria-pressed={active === i} onclick={() => (active = i)}>
         <svg
@@ -57,20 +89,31 @@
   </div>
   <div class="trace" aria-live="polite" aria-atomic="true">
     <div class="line">
-      <span>Player {frame.client} <ArrowRight size={14} /> Server</span>
+      <span>
+        {ru ? 'Игрок' : 'Player'}
+        {frame.client}
+        <ArrowRight size={14} />
+        {ru ? 'Сервер' : 'Server'}
+      </span>
       <code>{JSON.stringify(frame.send)}</code>
     </div>
     <div class="line">
       <span>
-        Server <ArrowRight size={14} />
-        {frame.expect.event === 'message' ? 'Players 1 & 2' : 'Player ' + frame.client}
+        {ru ? 'Сервер' : 'Server'}
+        <ArrowRight size={14} />
+        {frame.expect.event === 'message'
+          ? ru
+            ? 'Игроки 1 и 2'
+            : 'Players 1 & 2'
+          : (ru ? 'Игрок ' : 'Player ') + frame.client}
       </span>
       <code>{JSON.stringify(frame.expect)}</code>
     </div>
     <p>{steps[active][1]}</p>
   </div>
   <a class="source" href="{repo}/blob/main/fixtures/v1/room.json">
-    View the full example on GitHub <ArrowUpRight size={15} />
+    {ru ? 'Весь пример на GitHub' : 'View the full example on GitHub'}
+    <ArrowUpRight size={15} />
   </a>
 </section>
 
@@ -142,7 +185,7 @@
     padding-bottom: 14px;
   }
   span {
-    flex: 0 0 190px;
+    flex: 0 0 207px;
     gap: 8px;
     font: 600 15px var(--display);
     color: var(--pine);
@@ -169,6 +212,12 @@
   .source:hover {
     text-decoration: underline;
   }
+  @media (max-width: 370px) {
+    .timeline button {
+      font-size: 11px;
+      padding-inline: 1px;
+    }
+  }
   @media (max-width: 850px) {
     .line {
       flex-direction: column;
@@ -191,7 +240,7 @@
       flex-direction: column;
       padding: 10px 4px;
       gap: 6px;
-      font-size: clamp(13px, 3.3vw, 16px);
+      font-size: clamp(12px, 3.3vw, 16px);
     }
   }
 </style>

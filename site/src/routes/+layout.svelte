@@ -5,70 +5,110 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { afterNavigate } from '$app/navigation';
-  import { Menu, X, ArrowUpRight, Sun, Moon } from '@lucide/svelte';
-  import { base, repo, origin, guide } from '../lib/paths.js';
+  import { Menu, X, ArrowUpRight, Sun, Moon, Globe } from '@lucide/svelte';
+  import { root, repo, origin } from '../lib/paths.js';
   import Brand from '../lib/Brand.svelte';
   import Search from '../lib/Search.svelte';
   let { data, children } = $props();
+  let ru = $derived(data.ru);
+  let base = $derived(root(ru));
+  let path = $derived(page.url.pathname.slice(base.length));
   let menu = $state(false);
   let dark = $state(true);
   onMount(() => {
     dark = document.documentElement.dataset.theme === 'dark';
   });
+  function save(key, value) {
+    try {
+      localStorage.setItem('keldryon.' + key, value);
+    } catch {
+      /* Optional preference. */
+    }
+  }
   function switchTheme() {
     dark = !dark;
     const theme = dark ? 'dark' : 'light';
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]').content = dark ? '#0b1821' : '#f9faf5';
-    try {
-      localStorage.setItem('keldryon.theme', theme);
-    } catch {
-      // Private sessions can restrict storage.
-    }
+    save('theme', theme);
   }
   afterNavigate(() => (menu = false));
+  let themeTitle = $derived(
+    dark
+      ? ru
+        ? 'Включить светлую тему'
+        : 'Switch to light theme'
+      : ru
+        ? 'Включить тёмную тему'
+        : 'Switch to dark theme'
+  );
   const nav = [
-    ['Docs', '/docs/'],
-    ['API', '/api/'],
-    ['AI skills', '/skills/'],
-    ['Changelog', '/changes/']
+    ['Docs', 'Документация', '/docs/'],
+    ['API', 'API', '/api/'],
+    ['AI skills', 'Навыки ИИ', '/skills/'],
+    ['Examples', 'Примеры', '/docs/clients/#example']
   ];
 </script>
 
 <svelte:head>
   <link rel="canonical" href={origin + page.url.pathname} />
+  <link rel="alternate" hreflang="en" href={origin + root(false) + path} />
+  <link rel="alternate" hreflang="ru" href={origin + root(true) + path} />
   <meta
     name="description"
-    content="Build multiplayer games with Keldryon, an Apache-2.0 Rust backend for local rooms, matchmaking, persistent accounts and dedicated game servers."
+    content={ru
+      ? 'Keldryon — сервер на Rust для многопользовательских игр. Комнаты, подбор игроков, сохранения и выделенные серверы. Лицензия Apache-2.0.'
+      : 'Host multiplayer games with Keldryon, an Apache-2.0 Rust backend for rooms, matchmaking, player accounts and dedicated game servers.'}
   />
 </svelte:head>
-<a href="#main" class="skip">Skip to content</a>
+<a href="#main" class="skip">{ru ? 'К содержанию' : 'Skip to content'}</a>
 <header class="top">
   <div class="wrap bar">
-    <Brand />
-    <nav class={{ opened: menu }} aria-label="Main">
-      {#each nav as [name, path]}
+    <Brand {ru} />
+    <nav class={{ opened: menu }} aria-label={ru ? 'Основное меню' : 'Main'}>
+      {#each nav as [en, rus, href]}
         <a
-          href={base + path}
-          aria-current={page.url.pathname.startsWith(base + path) ? 'page' : undefined}
+          href={base + href}
+          aria-current={(
+            href.includes('#')
+              ? path + page.url.hash === href
+              : path.startsWith(href) && path !== '/docs/clients/'
+          )
+            ? 'page'
+            : undefined}
           onclick={() => (menu = false)}
         >
-          {name}
+          {ru ? rus : en}
         </a>
       {/each}
     </nav>
     <div class="tools">
-      <Search />
-      <button
-        class="theme"
-        onclick={switchTheme}
-        aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-        title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+      {#key ru}<Search {ru} />{/key}
+      <a
+        class="language"
+        href={root(!ru) +
+          path +
+          ((path.startsWith('/docs/') && page.url.hash !== '#example') || path === '/changes/'
+            ? ''
+            : page.url.hash)}
+        data-sveltekit-reload
+        hreflang={ru ? 'en' : 'ru'}
+        aria-label={ru ? 'Переключить на английский' : 'Switch to Russian'}
+        title={ru ? 'Переключить на английский' : 'Switch to Russian'}
+        onclick={() => save('lang', ru ? 'en' : 'ru')}
       >
+        <Globe size={16} />{ru ? 'EN' : 'RU'}
+      </a>
+      <button class="theme" onclick={switchTheme} aria-label={themeTitle} title={themeTitle}>
         {#if dark}<Sun size={19} />{:else}<Moon size={19} />{/if}
       </button>
       <a class="github" href={repo}>GitHub <ArrowUpRight size={16} /></a>
-      <button class="mobile" aria-expanded={menu} aria-label="Menu" onclick={() => (menu = !menu)}>
+      <button
+        class="mobile"
+        aria-expanded={menu}
+        aria-label={ru ? 'Меню' : 'Menu'}
+        onclick={() => (menu = !menu)}
+      >
         {#if menu}<X />{:else}<Menu />{/if}
       </button>
     </div>
@@ -77,14 +117,14 @@
 <main id="main">{@render children()}</main>
 <footer>
   <div class="wrap foot">
-    <Brand />
-    <span>v{data.version} · Local alpha</span>
-    <a href={guide('install-ru')}>Установка на русском</a>
-    <a href="{base}/llms.txt" data-sveltekit-reload>llms.txt</a>
+    <Brand {ru} />
+    <span>v{data.version} · {ru ? 'Локальная альфа' : 'Local alpha'}</span>
+    <a href={base + '/changes/'}>{ru ? 'Изменения' : 'Changelog'}</a>
+    <a href={base + '/llms.txt'} data-sveltekit-reload>llms.txt</a>
     <a href={repo}>GitHub</a>
-    <a href="{repo}/blob/main/PRIVACY.md">Privacy</a>
-    <a href="{repo}/blob/main/SECURITY.md">Security</a>
+    <a href="{repo}/blob/main/PRIVACY.md">{ru ? 'Конфиденциальность' : 'Privacy'}</a>
+    <a href="{repo}/blob/main/SECURITY.md">{ru ? 'Безопасность' : 'Security'}</a>
     <a href="{repo}/blob/main/LICENSE">Apache-2.0</a>
-    <a href="{base}/notices.txt" data-sveltekit-reload>Credits</a>
+    <a href="{root(false)}/notices.txt" data-sveltekit-reload>{ru ? 'Лицензии' : 'Credits'}</a>
   </div>
 </footer>

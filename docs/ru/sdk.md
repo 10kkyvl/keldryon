@@ -1,0 +1,117 @@
+# TypeScript для комнат и RPC
+
+Запустите Node 26 в корне проекта. [Клиент](../../sdk/index.ts) использует встроенные TypeScript и Fetch. Устанавливать пакеты не нужно. Для сравнения с другими языками посмотрите [сохранение уровня](clients.md).
+
+## Гость без PostgreSQL
+
+Проверьте готовый пример на временном сервере. Для сценария нужен Python 3.11+.
+
+```sh
+cargo build --locked
+python3 -B tools/guest.py
+python3 -B tools/guest.py --expired
+```
+
+Для своего процесса подставьте его порт. Создайте комнату, передайте второму гостю полученный код и закройте оба соединения после обмена.
+
+```ts
+import { openGuest } from "./sdk/guest.ts";
+
+const port = Number(process.argv[2]);
+const host = await openGuest(port);
+try {
+  host.send({ op: "create" });
+  const joined = await host.next();
+  if (joined.event !== "joined") throw new Error("Комната не создана");
+  const peer = await openGuest(port);
+  try {
+    peer.send({ op: "join", room: joined.room });
+    if ((await peer.next()).event !== "joined") throw new Error("Не удалось войти");
+    host.send({ op: "say", room: joined.room, text: "hello" });
+    const [echo, received] = await Promise.all([host.next(), peer.next()]);
+    if (echo.event !== "message" || received.event !== "message" ||
+        received.from !== host.id || echo.text !== received.text) {
+      throw new Error("Сообщение не доставлено");
+    }
+    peer.send({ op: "leave" });
+    if ((await peer.next()).event !== "left") throw new Error("Не удалось выйти");
+  } finally {
+    await peer.close();
+  }
+} finally {
+  await host.close();
+}
+```
+
+Каждый вызов `openGuest` получает новый билет и ждёт `hello`. Одновременно разрешено одно ожидание `next()`. Не отправляйте данные от имени другого игрока. Если соединение закрылось, получите новый билет и снова войдите в комнату. [Список событий и ошибок](protocol.md).
+
+## Профиль игрока
+
+Подключите [локальную базу](api.md). Запускайте пример с тестовой учётной записью. Не сохраняйте токены в исходном коде.
+
+```ts
+import { publicClient, playerClient, RpcError } from "./sdk/index.ts";
+import type { Output } from "./sdk/index.ts";
+
+async function readProfile(port: number, name: string, secret: string) {
+  const login = await publicClient(port).call("auth.login", { name, secret });
+  const player = playerClient(port, login.token);
+  const key = { owner_id: login.id };
+  try {
+    const profile: Output<"profile.get"> = await player.call("profile.get", key);
+    return profile;
+  } catch (error) {
+    if (error instanceof RpcError && error.status === 404 && error.code === "not_found") {
+      return null;
+    }
+    throw error;
+  } finally {
+    await player.call("auth.logout", {});
+  }
+}
+```
+
+## Как выбрать клиент
+
+| Функция | Для чего |
+| --- | --- |
+| `publicClient(port)` | Регистрация и вход без токена |
+| `playerClient(port, token)` | Данные и действия текущего игрока |
+| `adminClient(port, key)` | Администрирование из доверенного процесса |
+| `serverClient(port, serverToken)` | Запуск и результат одного выделенного матча |
+
+После нового входа или смены секрета создайте новый клиент. Токен живёт в памяти объекта. У запроса есть 6 секунд. Клиент не пересылает файлы cookie, не следует перенаправлениям и не повторяет запись автоматически.
+
+## Ошибки и типы
+
+Для запроса без параметров передавайте `{}`. Используйте `Input<"match.move">` и `Output<"match.move">` для проверки типов. Необязательные поля можно опустить. Поле со значением `null` должно явно допускать его в схеме. Клиент проверяет и вложенные значения. Если ответ оборвался, выясните состояние на сервере до повторной записи.
+
+## Обновление SDK
+
+```sh
+python3 -B sdk/generate.py --check
+tsc --project sdk/tsconfig.json
+node --test sdk/test.mjs sdk/compat.mjs
+```
+
+Проверка [совместимости](compatibility.md) предшествует записи файлов. После преднамеренного изменения схем запустите `python3 sdk/generate.py`. Для интеграции с двумя серверами нужны утилиты PostgreSQL 16.
+
+```sh
+cargo build --locked
+python3 -B tools/alpha.py sdk
+```
+
+## Ход на другом сервере
+
+Используйте таблицу доверенных адресов. Клиент перенаправляет ход только на известный узел и сохраняет исходную версию хода.
+
+```ts
+import { routedMove } from "./sdk/routing.ts";
+
+const nodes = new Map([[firstId, firstPort], [secondId, secondPort]]);
+const { snapshot, source } = await routedMove(nodes, firstId, token, {
+  match_id: matchId, version: lastVersion, take: 1
+});
+```
+
+Храните секреты на стороне доверенной службы. Восстановление после потери ответа на подтверждение описано в разделе [входа](auth.md).

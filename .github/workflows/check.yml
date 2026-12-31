@@ -26,6 +26,17 @@ jobs:
           node --test sdk/test.mjs sdk/compat.mjs
           python3 -B tools/guest.py
           KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/alpha.py sdk
+      - name: Run the published examples and compare all four RPC variants
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lua5.4 lua-socket lua-dkjson
+          sdk_tools="$RUNNER_TEMP/alpha-sdk"
+          ln -s "$(command -v lua5.4)" "$sdk_tools/lua"
+          export PATH="$sdk_tools:$sdk_tools/node_modules/.bin:$PATH"
+          KELDRYON_PG_BIN="$(pg_config --bindir)" python3 -B tools/examples.py
+          cd site
+          npm ci --ignore-scripts --no-audit --no-fund
+          node test-calls.mjs
       - name: Exercise all operations and restore an isolated backup
         run: |
           export KELDRYON_PG_BIN="$(pg_config --bindir)"

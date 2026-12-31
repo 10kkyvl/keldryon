@@ -1,7 +1,5 @@
 # Install Keldryon
 
-[Инструкция на русском](install-ru.md)
-
 Run a game room on Linux or macOS using Git and [stable Rust with Cargo](https://rustup.rs/). The demo starts a temporary server and three clients. It needs no database, account or cloud key.
 
 ## Build and play
@@ -36,7 +34,13 @@ curl -fsS http://127.0.0.1:7350/healthz
 
 If the port is busy, stop your own previous server or start with `KELDRYON_PORT=0 cargo run --locked`. Use the printed port in the URL. Stop the process with Ctrl-C. Guest rooms disappear on shutdown.
 
+## Do I need Python?
+
+The server, the room demo and `cargo test --locked` run with Rust alone. Python 3.11+ runs the integration checks. Those scripts create test servers, connect several players and clean up. The full suite reads Cargo.toml with Python’s built-in `tomllib`.
+
 ## Connect a client
+
+For Lua, TypeScript, Go or Rust, [save your first profile](clients.md). The example includes the server setup for a disposable test.
 
 With Node 26 and Python 3.11+ installed, run this from the checkout. It uses a separate server on a free port, even if you stopped the previous one.
 
