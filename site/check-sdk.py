@@ -4,6 +4,7 @@ import argparse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -148,7 +149,14 @@ func main(){
         )
         run(["go", "run", path], SDK / "go", env)
     elif lang == "rust":
-        path = folder / "calls.rs"
+        # Compile as a Cargo example. Guessing an rlib path and passing it to
+        # rustc directly loses the compiler and dependency context on Linux.
+        crate = SDK / "rust"
+        for source in ("Cargo.toml", "Cargo.lock"):
+            shutil.copyfile(crate / source, folder / source)
+        shutil.copytree(crate / "src", folder / "src")
+        path = folder / "examples/calls.rs"
+        path.parent.mkdir()
         path.write_text(
             """#![allow(unused_variables)]
 use keldryon_sdk::*;
@@ -167,36 +175,20 @@ fn main()->Result<(),Error>{
             + snippets(3, "check((||{\n", "\nOk(())})());")
             + "\nOk(())\n}"
         )
-        log = subprocess.check_output(
-            ["cargo", "build", "--locked", "--message-format=json"],
-            cwd=SDK / "rust",
-            env=env,
-            timeout=180,
-        )
-        library = next(
-            Path(f)
-            for line in log.splitlines()
-            if (entry := json.loads(line)).get("target", {}).get("name")
-            == "keldryon_sdk"
-            for f in entry.get("filenames", [])
-            if f.endswith(".rlib")
-        )
         run(
             [
-                "rustc",
-                "--edition=2024",
-                path,
-                "--extern",
-                f"keldryon_sdk={library}",
-                "-L",
-                f"dependency={library.parent / 'deps'}",
-                "-o",
-                folder / "calls",
+                "cargo",
+                "run",
+                "--quiet",
+                "--locked",
+                "--example",
+                "calls",
+                "--manifest-path",
+                folder / "Cargo.toml",
             ],
-            folder,
+            crate,
             env,
         )
-        run([folder / "calls"], folder, env)
     else:
         lines = f"""
 var port: int = {port}
