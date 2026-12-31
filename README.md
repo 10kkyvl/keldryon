@@ -2,7 +2,7 @@
 
 Keldryon is a Rust backend for multiplayer games. Run a WebSocket room or a real-time race on your machine. Add PostgreSQL for sign-in, matchmaking, saves, social features and server-checked rewards.
 
-**Local alpha** · [Documentation](docs/README.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Changelog](CHANGELOG.md)
+**Local alpha** · [Website](https://10kkyvl.github.io/keldryon/) · [Install](docs/install.md) · [Documentation](docs/README.md) · [API](https://10kkyvl.github.io/keldryon/api/) · [AI skills](docs/skills.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Changelog](CHANGELOG.md)
 
 Version 0.4.0 adds [regional placement and worker draining](docs/cluster.md), [studio sign-in](docs/auth.md) and [dedicated game servers](docs/dispatch.md). Use synthetic data on one trusted machine. Keep the server off the public internet.
 
@@ -108,7 +108,11 @@ Redeem the guest ticket within 30 seconds. An open session ends after 60 seconds
 
 Local development only. HTTP, WebSocket and the database connection use plaintext. Keep the whole environment private. Anyone with a room code and a guest ticket can join while space remains. Restart drops guest rooms. Accounts, sessions and game data survive in the configured database. Keep different games in separate databases with different roles and operator keys. There is no shared-schema tenant isolation, email recovery or hosted service. Never expose this listener publicly.
 
-See the [wire contract](docs/protocol.md), [architecture and limits](docs/architecture.md), [data handling](PRIVACY.md), [security status](SECURITY.md) and [contribution guide](CONTRIBUTING.md). Distribution licensing awaits owner approval.
+See the [wire contract](docs/protocol.md), [architecture and limits](docs/architecture.md), [data handling](PRIVACY.md), [security status](SECURITY.md) and [contribution guide](CONTRIBUTING.md).
+
+## License
+
+Keldryon, its SDKs and examples are available under the [Apache License 2.0](LICENSE). Third-party dependencies, fonts and icons retain their own licenses.
 
 ## Verify
 

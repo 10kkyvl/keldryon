@@ -18,6 +18,18 @@ def check_overview(readme, migrations):
     versions = re.findall(r"\bVersion (\S+)", readme)
     require(set(versions) == {package["version"]}, "README version drift")
     require(f"git clone {package['repository']}.git" in readme, "Clone URL drift")
+    require(
+        package["license"]
+        == json.loads((root / "sdk/package.json").read_text())["license"]
+        == "Apache-2.0"
+        and "Apache License" in (root / "LICENSE").read_text(),
+        "Distribution license drift",
+    )
+    for path in ("install.md", "install-ru.md"):
+        guide = (root / "docs" / path).read_text()
+        for command in ("cargo run --locked -- demo", "python3 -B tools/arena.py"):
+            require(command in guide, "Installation guide drift")
+        require("remaining_tasks=0 remaining_rooms=0" in guide, "Demo result drift")
     count = sum(len(json.loads(p.read_text())) for p in (root / "api").glob("*.json"))
     require(f"includes {count} operations" in readme, "README operation count drift")
     last = migrations[-1].split("_")[0]
@@ -31,7 +43,7 @@ def check_overview(readme, migrations):
 
 def main():
     paths = list(root.glob("*.md"))
-    for sub in ("docs", "sdk", ".agents", ".github"):
+    for sub in ("docs", "sdk", "skills", ".agents", ".github"):
         paths.extend((root / sub).rglob("*.md"))
     names = set()
     for file in paths:
@@ -46,7 +58,16 @@ def main():
                 dest.is_relative_to(root) and dest.is_file(),
                 "Broken relative link in " + file.name,
             )
-        if file.name == "SKILL.md":
+        if file.name == "SKILL.md" and file.is_relative_to(root / "skills"):
+            require(
+                re.fullmatch(r"keldryon-[a-z-]+", file.parent.name)
+                and body.startswith(f"---\nname: {file.parent.name}\ndescription: ")
+                and "\nlicense: Apache-2.0\n---\n" in body
+                and f"](../skills/{file.parent.name}/SKILL.md)"
+                in (root / "docs/skills.md").read_text(),
+                "Invalid or unlisted public skill",
+            )
+        elif file.name == "SKILL.md":
             header = re.match(
                 r"---\nname: (keldryon-[a-z-]+)\ndescription: ([^:\n]+)\n---\n", body
             )

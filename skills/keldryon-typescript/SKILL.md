@@ -1,0 +1,15 @@
+---
+name: keldryon-typescript
+description: Connect a Keldryon TypeScript or Node client to guest rooms, account RPCs and versioned saves. Use for client integration or retry behavior.
+license: Apache-2.0
+---
+
+# TypeScript clients
+
+Use the matching Keldryon checkout. Read [the SDK guide](https://10kkyvl.github.io/keldryon/docs/sdk/) and sdk/index.ts. Keep requests on a trusted local origin. Never put a secret in code, URLs, logs or replies.
+
+- For rooms use Node 26 and sdk/guest.ts. Mirror sdk/guest.mjs. Obtain a fresh ticket for each upgrade, wait for hello, join before sending, and close the client in cleanup. A guest ticket cannot authorize an RPC.
+- For persistent state start from docs/api.md, api/*.json and sdk/operations.ts. A question mark on a field permits omission. On a type it permits null. Preserve object versions and reuse the same request ID only for the same idempotent write.
+- After an ambiguous write, read the committed state before retrying. For conflicts reload the object. Use SDK routing only with a trusted local map. Keep operator credentials out of player code.
+
+Build with `cargo build --locked`. Check `python3 -B tools/guest.py` for guest flows. For persistent scenarios use `python3 -B tools/alpha.py sdk` with disposable PostgreSQL 16. Report type checks separately from live responses and identify which side effects were verified.

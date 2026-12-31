@@ -17,3 +17,9 @@ id_ed25519*
 /target/
 __pycache__/
 .DS_Store
+
+/site/node_modules/
+/site/.svelte-kit/
+/site/build/
+/site/.vite/
+/site/generated/

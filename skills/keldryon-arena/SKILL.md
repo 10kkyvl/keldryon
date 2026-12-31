@@ -1,0 +1,15 @@
+---
+name: keldryon-arena
+description: Run Keldryon real-time matches and verify dedicated game server handoff, worker placement and one-time result settlement.
+license: Apache-2.0
+---
+
+# Dedicated game servers
+
+Start in the matching checkout with [the race guide](https://10kkyvl.github.io/keldryon/docs/arena/). Separate the standalone simulation from the database-backed dispatcher. Use only isolated local processes with synthetic players.
+
+1. Run `cargo build --locked` and `python3 -B tools/arena.py`. Check two real WebSocket seats, one-use tickets and the fixed clock. Use `python3 -B tools/arena.py --isolation` for bounded resource checks.
+2. Read docs/dispatch.md, api/dispatch.json and tools/scenarios/dispatch.py before integrating a worker. The trusted dispatcher supplies the assignment via stdin. Keep server credentials out of clients and logs. Never run an executable supplied by a player.
+3. With PostgreSQL 16 tools, run `python3 -B tools/match_cost.py` to check handoff and a single award on replay. For regional placement run `python3 -B tools/cluster.py`. Verify drain stops new placement and check the current ownership generation.
+
+Report the worker outcome, player observations, committed reward and any skipped checks separately. Local timings cannot establish hosted capacity.

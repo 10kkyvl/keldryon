@@ -47,7 +47,7 @@ archive = target / "package" / (base + ".crate")
 expected = {
     p.as_posix()
     for pattern in pkg["include"]
-    for p in Path(".").glob(pattern)
+    for p in Path(".").glob(pattern.removeprefix("/"))
     if p.is_file()
 }
 expected.add("Cargo.toml.orig")

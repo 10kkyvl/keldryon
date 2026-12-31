@@ -1,6 +1,6 @@
 # Keldryon documentation
 
-Start with the [three-client demo](../README.md#first-room). It runs on loopback and shuts down after checking message delivery and room isolation. All guides assume a trusted local development machine and synthetic data.
+Start with [installation and your first room](install.md) or the [Russian guide](install-ru.md). Try the [three-client demo](install.md#build-and-play). It runs on loopback and shuts down after checking message delivery and room isolation. All guides assume a trusted local development machine and synthetic data.
 
 ## Choose a starting point
 
@@ -12,6 +12,8 @@ Start with the [three-client demo](../README.md#first-room). It runs on loopback
 | Let players find each other | [Matchmaking and turn-based play](game.md) | [Private lobbies](lobby.md), [parties](party.md), [rewards and standings](economy.md) |
 
 ## Build a client
+
+Give a coding assistant a focused [Keldryon skill](skills.md) for setup, TypeScript, Godot or game servers.
 
 - Connect [friends and groups](social.md) and handle [notification delivery](notifications.md).
 - Check [v1 compatibility](compatibility.md) before changing a message or regenerating the SDKs.

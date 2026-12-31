@@ -2,6 +2,8 @@
 
 ## 0.4.0 · Local preview
 
+- Adopted the [Apache License 2.0](LICENSE) for Keldryon. Added the [documentation site](https://10kkyvl.github.io/keldryon/), searchable RPC reference, [setup guide](docs/install.md) and [AI skills](docs/skills.md).
+
 - Added a [guide index](docs/README.md) and public checks for documentation drift. Run `python3 tools/docs.py` for a quick check or [test the regression checks](CONTRIBUTING.md#check-the-tests) in a disposable copy.
 - [Restore](docs/operations.md#restore-into-a-new-database) now requires a fresh connection to confirm the first migration before reporting success. The [recovery drill](docs/recovery.md) checks rollback after both a mid-data interruption and a missing archive tail. The backup format and command syntax are unchanged.
 - Added an optional regional registry, generation fencing, draining, per-worker capacity, a trusted SDK routing map and pinned revisions for existing and new games.

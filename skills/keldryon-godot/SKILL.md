@@ -1,0 +1,15 @@
+---
+name: keldryon-godot
+description: Integrate the Keldryon Godot client and test the two-player scene. Use for generated RPC bindings, engine setup or scene troubleshooting.
+license: Apache-2.0
+---
+
+# Godot integration
+
+Find the matching checkout and read [Godot setup](https://10kkyvl.github.io/keldryon/docs/godot/), examples/godot/pair.gd and sdk/client.gd. Use the standard Godot 4.7.2 engine, Python 3.11+ and a local PostgreSQL 16 tool directory.
+
+1. Run `python3 sdk/generate.py --check`. Treat sdk/operations.gd as generated from api/*.json. Do not edit generated signatures independently.
+2. Build with `cargo build --locked` and run `python3 -B tools/godot.py --require-engine`. Use the launcher's --engine option if necessary. Keep the run headless unless the user asks for windows.
+3. Verify the two local clients reach the same final match state and a single award. Keep player credentials in the test launcher's input channel. Do not serialize tokens in a scene or inspector field.
+
+If the engine is missing, report the missing run explicitly. Generation alone only checks bindings. Return the scene path, engine version, observed outcome and any unverified steps.

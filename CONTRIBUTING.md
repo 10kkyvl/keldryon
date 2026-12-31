@@ -2,7 +2,7 @@
 
 Use stable Rust 1.99.1 as the tested baseline with rustfmt and Clippy, Git, Python 3.11+ and curl on Linux or macOS. Fetch dependencies through Cargo using the lockfile. Start with the [quickstart](README.md). Run `python3 tools/check.py` before review. No private board or personal files are needed.
 
-Discuss significant changes in a reproducible, sanitized proposal before sending a focused diff. Explain the behavior, alternatives, compatibility and rollback. Keep communication respectful. Report abusive content through the host's reporting controls when available. Public contribution intake awaits licensing and moderation contacts.
+Discuss significant changes in a reproducible, sanitized proposal before sending a focused diff. Explain the behavior, alternatives, compatibility and rollback. Keep communication respectful. Report abusive content through the host's reporting controls when available. Keldryon is licensed under the [Apache License 2.0](LICENSE). Public contribution intake awaits moderation contacts.
 
 Prefer direct ownership, bounded work and actionable errors. Format with rustfmt and explain only non-obvious invariants. Reproduce a defect with a failing test, fix it and show the same test passing. Use units for state transitions and actual loopback sockets for wire behavior. Exercise cancellation, overload and reordering for concurrency. Run the separate PostgreSQL check for SQL changes. Ledger writes need replay and race tests.
 
@@ -94,3 +94,23 @@ python3 -B tools/match_cost.py
 ```
 
 The [cluster drill](docs/cluster.md) uses private local listeners. The [dispatch check](docs/dispatch.md) runs each gameplay process with an empty environment. The full Alpha run also links studio subjects and plays a regional race. The SDK scenario needs Node 26 and injects lost replies around live calls. The [upgrade drill](docs/upgrade.md) accepts a verified previous 0.3.0 binary with `--from-version 0.3.0`.
+
+## Documentation site
+
+The [Keldryon website](https://10kkyvl.github.io/keldryon/) is a static SvelteKit project in `site/`. Use Node 26.8.2, npm, Python 3.11+ and Google Chrome. The smoke test uses an isolated headless profile.
+
+```sh
+cd site
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+npm test
+npm run preview
+```
+
+Open the printed local address under `/keldryon/`. Restart preview after rebuilding. For interactive UI edits use `npm run dev`. Rebuild after changing server-side Markdown, templates, schemas or downloadable files.
+
+- Edit [guide sources](docs/README.md) and add each new guide to the index and `site/src/lib/server/content.js`. Keep heading links stable. The site generates a searchable page for each operation in `api/*.json`.
+- Edit [public skills](docs/skills.md) under `skills/keldryon-*/SKILL.md`. Keep the folder and frontmatter names identical, the description specific and the instructions safe with synthetic data. Add the guide link and check the download. Each build includes the Markdown, a ZIP with the license, and text indexes for assistants.
+- Commit sources and the npm lockfile. The [workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/check.yml) checks pull requests and pushes. Only the current main revision in the upstream repository can publish `site/build` to GitHub Pages after both CI jobs pass. A failed check leaves the existing site in place. To roll back a published change, revert the affected source commit and pass the same checks. After deployment run `node smoke.mjs --published` from `site/`.
+
+Website assets include locally served fonts and icons. Their notices ship with the generated site. Keep the site free of credentials, telemetry and real player data.

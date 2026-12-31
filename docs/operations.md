@@ -19,8 +19,8 @@ import secrets
 
 password = Path(os.environ["DB_PASSWORD_FILE"])
 password.parent.mkdir(mode=0o700)
-with password.open("x") as file:
-    file.write(secrets.token_hex(32))
+with password.open("x") as stream:
+    stream.write(secrets.token_hex(32))
 password.chmod(0o444)
 PY
 ```
