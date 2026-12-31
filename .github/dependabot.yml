@@ -1,0 +1,9 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: monthly
+    allow:
+      - dependency-name: shiki
+    open-pull-requests-limit: 1

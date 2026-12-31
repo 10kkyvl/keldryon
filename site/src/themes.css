@@ -145,3 +145,19 @@
     display: none;
   }
 }
+
+.syntax span {
+  color: var(--shiki-dark, inherit);
+}
+html[data-theme="light"] .syntax span {
+  color: var(--shiki-light, inherit);
+}
+html[data-theme="light"] :is(.snippet, .screen, .skills pre, .trace code) {
+  color: #24292e;
+  background: #f6f8fa;
+  border: 1px solid var(--line);
+}
+html[data-theme="light"] .code-bar {
+  background: #e7f0ee;
+  color: #274249;
+}

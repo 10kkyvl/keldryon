@@ -4,6 +4,7 @@ import { guides, skills, methods, version, link } from './src/lib/server/content
 import { origin, base, repo, root } from './src/lib/paths.js';
 import { landscape } from './valley.mjs';
 
+execFileSync('python3', ['-B', '../sdk/generate.py', '--check'], { stdio: 'inherit' });
 const out = 'generated';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
@@ -18,6 +19,7 @@ copyFileSync(
   out + '/display.woff2'
 );
 const bundles = [
+  'shiki',
   'svelte',
   '@sveltejs/kit',
   '@lucide/svelte',

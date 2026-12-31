@@ -5,6 +5,7 @@ Each skill is a small Markdown playbook for a coding agent working with your loc
 ## Choose a skill
 
 - [Local setup](../skills/keldryon-start/SKILL.md) helps you compile the server and verify room isolation.
+- [Connect an SDK](../skills/keldryon-sdk/SKILL.md) guides Lua, Go, Rust, TypeScript and Godot clients through rooms, saves and recovery.
 - [TypeScript](../skills/keldryon-typescript/SKILL.md) helps you connect guest sockets or use authenticated RPCs.
 - [Godot](../skills/keldryon-godot/SKILL.md) walks through the two-player scene and engine checks.
 - [Game servers](../skills/keldryon-arena/SKILL.md) covers race simulation, seat admission and match settlement.

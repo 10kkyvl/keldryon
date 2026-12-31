@@ -2,7 +2,7 @@
 
 Start with [installation and your first room](install.md). Try the [three-client demo](install.md#build-and-play). It runs on loopback and shuts down after checking message delivery and room isolation. All guides assume a trusted local development machine and synthetic data.
 
-Use [the same save example](clients.md) in Lua, TypeScript, Go or Rust. Switch languages above the code on the website.
+Use [the same save example](clients.md) in Lua, TypeScript, Go, Rust or Godot. Switch languages above the code on the website.
 
 ## Choose a starting point
 
@@ -15,8 +15,9 @@ Use [the same save example](clients.md) in Lua, TypeScript, Go or Rust. Switch l
 
 ## Build a client
 
-Give a coding assistant a focused [Keldryon skill](skills.md) for setup, TypeScript, Godot or game servers.
+Give a coding assistant a focused [Keldryon skill](skills.md) for setup, SDK integration or game servers.
 
+- Choose a client for [Lua](lua.md), [Go](go.md), [Rust](rust.md), [TypeScript](sdk.md) or [Godot](godot.md).
 - Connect [friends and groups](social.md) and handle [notification delivery](notifications.md).
 - Check [v1 compatibility](compatibility.md) before changing a message or regenerating the SDKs.
 - Use the [developer console](console.md) to inspect a game and manage staff access.

@@ -13,3 +13,5 @@ Use the matching Keldryon checkout. Read [the SDK guide](https://10kkyvl.github.
 - After an ambiguous write, read the committed state before retrying. For conflicts reload the object. Use SDK routing only with a trusted local map. Keep operator credentials out of player code.
 
 Build with `cargo build --locked`. Check `python3 -B tools/guest.py` for guest flows. For persistent scenarios use `python3 -B tools/alpha.py sdk` with disposable PostgreSQL 16. Report type checks separately from live responses and identify which side effects were verified.
+
+Use the named method for new code, for example `player.profile.get({owner_id: id})`. Existing `call` transports still work. Run `python3 -B tools/examples.py --sdk ts` after building to verify a profile, or use `--replay ts` for a batch.

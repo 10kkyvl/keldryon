@@ -24,3 +24,4 @@ __pycache__/
 /site/.vite/
 /site/generated/
 /examples/http/rust/target/
+/sdk/rust/target/

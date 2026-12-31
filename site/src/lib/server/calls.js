@@ -1,4 +1,6 @@
-// Synthetic inputs for the reference. Only the four complete programs create test data.
+// Synthetic values only. No example is executed in the visitor's browser.
+import { execFileSync } from 'node:child_process';
+import { methods } from './content.js';
 const allocation = {
   plan: 'shared',
   units: 1,
@@ -83,7 +85,7 @@ function literal(value, lang, depth = 0) {
   );
   const indent = '  '.repeat(depth);
   const inside =
-    entries.join(', ').length > 43
+    entries.join(', ').length > 32 || entries.length >= 3
       ? '\n' +
         indent +
         '  ' +
@@ -95,20 +97,36 @@ function literal(value, lang, depth = 0) {
   return (lang === 'go' ? 'Object' : '') + '{' + inside + '}';
 }
 
-export function calls({ name, schema }) {
-  const args = body(name, schema.input);
-  const auth = ['auth.register', 'auth.login', 'auth.login_external'].includes(name)
-    ? ''
-    : name.startsWith('admin.')
-      ? 'admin_token'
-      : name.startsWith('server.')
-        ? 'server_token'
-        : 'token';
+const requests = Object.fromEntries(
+  methods.map(({ name, schema: { input } }) => [name, { input, values: body(name, input) }])
+);
+const typed = JSON.parse(
+  execFileSync('python3', ['-B', 'sdk.py'], {
+    input: JSON.stringify(requests, (_, v) =>
+      typeof v === 'symbol' ? { variable: v.description } : v
+    ),
+    encoding: 'utf8'
+  })
+);
+export function calls({ name }) {
+  const args = requests[name].values;
+  const { client, role, go, rust } = typed[name];
+  const method = name.replace('.', '_');
+  const auth = { public: '', player: 'token', admin: 'admin_token', server: 'server_token' }[role];
   const token = auth ? ', ' + auth : '';
   const required = token || ', ""';
   const op = JSON.stringify(name) + ', ';
   return {
     auth,
+    role,
+    values: JSON.parse(JSON.stringify(args, (_, v) => (typeof v === 'symbol' ? v.description : v))),
+    sdk: [
+      'local result, err = ' + client + ':' + method + '(' + literal(args, 'lua') + ')',
+      'const result = await ' + client + '.' + name + '(' + literal(args, 'ts') + ');',
+      go,
+      rust,
+      'var result := await ' + client + '.rpc_' + method + '(' + literal(args, 'gdscript') + ')'
+    ],
     variables: Object.keys(args).filter((key) => dynamic.has(key)),
     code: [
       'local result = rpc(' + op + literal(args, 'lua') + token + ')',

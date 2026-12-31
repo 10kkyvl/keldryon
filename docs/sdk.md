@@ -6,6 +6,12 @@ runtime dependencies are needed. Run from the repository root. Keep the server
 and SDK on the same machine and use synthetic accounts on a disposable database.
 For Godot 4.8 see the [generated client and two-player scene](godot.md).
 
+## Named RPC methods
+
+The same client accepts `player.profile.get({ owner_id: id })` and `player.call("profile.get", { owner_id: id })`. Both validate the same request and response. Public, player, administrator and dedicated server clients expose their own methods. The SDK stops reading after 4 MiB. A malformed UTF-8 reply is `invalid_response`. If the connection breaks during a write, verify state before retrying.
+
+From a checkout with [the database tools](clients.md), run `python3 -B tools/examples.py --sdk ts` after building. Use `--replay ts` for a repeated save and `--rotation ts` for interrupted storage.
+
 ## Guest rooms without PostgreSQL
 
 Run the [complete Node example](../sdk/guest.mjs) on a temporary loopback

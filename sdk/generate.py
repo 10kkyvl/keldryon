@@ -74,12 +74,22 @@ def contracts():
 
 def outputs():
     # Resolve our local modules even when run with Python's isolated mode.
-    for path in (SDK.parent / "tools/compat.py", SDK / "godot.py"):
+    for path in (
+        SDK.parent / "tools/compat.py",
+        *(
+            SDK / f"{name}.py"
+            for name in ("roles", "godot", "gen_go", "gen_lua", "gen_rust")
+        ),
+    ):
         if path.resolve() != path or not path.is_file():
             raise SystemExit(f"Missing or unsafe SDK generator dependency: {path.name}")
     sys.path[:0] = [str(SDK), str(SDK.parent / "tools")]
     import compat
     import godot
+    import gen_go
+    import gen_lua
+    import gen_rust
+    from roles import scope
 
     operations = {
         op: spec for module in contracts().values() for op, spec in module.items()
@@ -95,9 +105,16 @@ def outputs():
             lines.append(f"    {side}: {json.dumps(spec[side], sort_keys=True)},")
         lines.append("  },")
     lines.append("} as const;")
+    lines.append("export const scopes = {")
+    for op in sorted(operations):
+        lines.append(f'  "{op}": "{scope(op)}",')
+    lines.append("} as const;")
     return {
         TARGET: ("\n".join(lines) + "\n").encode(),
         SDK / "operations.gd": godot.generate(operations),
+        SDK / "go/operations.go": gen_go.generate(operations),
+        SDK / "rust/src/operations.rs": gen_rust.generate(operations),
+        SDK / "lua/keldryon/operations.lua": gen_lua.generate(operations),
     }
 
 
@@ -107,14 +124,22 @@ if __name__ == "__main__":
     args = parser.parse_args()
     expected = outputs()
     for path in expected:
-        if path.resolve() != path or (path.exists() and not path.is_file()):
+        if (
+            path.resolve() != path
+            or (path.exists() and not path.is_file())
+            or any(parent.exists() and not parent.is_dir() for parent in path.parents)
+        ):
             raise SystemExit("Unsafe SDK output path")
     if args.check:
-        if any(
-            not path.exists() or path.read_bytes() != data
+        stale = [
+            str(path.relative_to(SDK))
             for path, data in expected.items()
-        ):
-            raise SystemExit("SDK drift. Run python3 sdk/generate.py")
+            if not path.exists() or path.read_bytes() != data
+        ]
+        if stale:
+            raise SystemExit(
+                "SDK drift. Run python3 sdk/generate.py for " + ", ".join(stale)
+            )
     else:
         # Only the editable project contains the review profiles.
         sync = SDK.parent / ".agents/review/sync.py"
@@ -134,6 +159,7 @@ if __name__ == "__main__":
             for path, data in expected.items():
                 if path.is_file() and path.read_bytes() == data:
                     continue
+                path.parent.mkdir(parents=True, exist_ok=True)
                 stage = Path(folder) / path.name
                 stage.write_bytes(data)
                 if path.exists():

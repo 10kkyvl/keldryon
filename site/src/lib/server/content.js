@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
+import { highlight } from './highlight.js';
 import MarkdownIt from 'markdown-it';
 import { menu } from './menu.js';
 import { descriptions } from './descriptions.js';
@@ -94,7 +95,7 @@ md.renderer.rules.table_open = () => '<div class="scroll-table"><table>';
 md.renderer.rules.table_close = () => '</table></div>';
 md.renderer.rules.fence = (tokens, i, opts, env) => {
   const { info, content } = tokens[i];
-  return `<div class="snippet"><div class="code-bar"><span>${md.utils.escapeHtml(info === 'sh' ? (env.ru ? 'Терминал' : 'Terminal') : info === 'text' ? (env.ru ? 'Текст' : 'Text') : info || '')}</span><button type="button" data-copy>${env.ru ? 'Копировать' : 'Copy'}</button></div><pre><code>${md.utils.escapeHtml(content.trimEnd())}</code></pre></div>`;
+  return `<div class="snippet"><div class="code-bar"><span>${md.utils.escapeHtml(info === 'sh' ? (env.ru ? 'Терминал' : 'Terminal') : info === 'text' ? (env.ru ? 'Текст' : 'Text') : info || '')}</span><button type="button" data-copy>${env.ru ? 'Копировать' : 'Copy'}</button></div><pre><code class="syntax">${highlight(content.trimEnd(), info)}</code></pre></div>`;
 };
 export function article(record, ru = false) {
   const raw = read(record.file);
@@ -118,7 +119,7 @@ export function article(record, ru = false) {
   // The runnable program follows prerequisites, before troubleshooting.
   if (record.id === 'clients') {
     const pos = tokens.findIndex((t) => t.attrGet('id') === toc[1].id);
-    toc.splice(1, 0, { id: 'example', text: ru ? 'Сохранение уровня' : 'Save a level' });
+    toc.splice(1, 0, { id: 'example', text: ru ? 'Примеры с запуском' : 'Runnable examples' });
     return {
       ...record,
       title,

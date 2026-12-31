@@ -5,6 +5,7 @@
 ## Выберите задачу
 
 - [Запуск комнаты](../../skills/keldryon-start/SKILL.ru.md) проверяет доставку и изоляцию.
+- [Выбор SDK](../../skills/keldryon-sdk/SKILL.ru.md) помогает подключить Lua, Go, Rust, TypeScript и Godot, проверить комнаты и сохранения.
 - [TypeScript](../../skills/keldryon-typescript/SKILL.ru.md) подключает гостя или вызывает RPC.
 - [Godot](../../skills/keldryon-godot/SKILL.ru.md) проверяет матч двух клиентов.
 - [Выделенный сервер](../../skills/keldryon-arena/SKILL.ru.md) проверяет гонку и выдачу награды.

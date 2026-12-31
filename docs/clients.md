@@ -1,33 +1,36 @@
 # Save your first player profile
 
-Create a test account, save level 1, read it back and sign out. The four examples use the same local HTTP API. They work without an SDK. For a typed client, see [TypeScript](sdk.md) or [Godot](godot.md).
+Create a disposable account, save level 1, read it back and sign out. Choose [Lua](lua.md), [TypeScript](sdk.md), [Go](go.md), [Rust](rust.md) or [Godot](godot.md). Each SDK uses the same local API. The HTTP tab also shows how to make requests without an SDK.
 
 ## Run one program
 
-From a checkout with Rust, Python 3.11+ and [PostgreSQL 16 tools](../CONTRIBUTING.md), choose a language below. Run as a regular user. Set `KELDRYON_PG_BIN` to the directory containing `initdb` and `pg_ctl` if they are outside PATH. For Lua 5.4, install LuaSocket and dkjson with LuaRocks. The other examples use Node 26, Go 1.26 or Cargo.
+Start in the [repository root](install.md) with Rust and Python 3.11+. The test launcher starts the server for you. For the WebSocket tab, no database is needed. Two clients join a room and exchange a message. Expect `guest=ok`.
 
-For example, to run the Lua version from a checkout with LuaRocks configured for Lua 5.4, use `luarocks install luasocket` and `luarocks install dkjson` once. Build the server with `cargo build --locked` and run `python3 -B tools/examples.py lua`. Substitute `ts`, `go` or `rust` to use another client.
+To save a profile, install the [PostgreSQL 16 tools](../CONTRIBUTING.md). Run as a regular user. If `initdb` is outside PATH, set `KELDRYON_PG_BIN` to its directory. For example, with Node 26 run `cargo build --locked` and `python3 -B tools/examples.py --sdk ts`. Expect `ts level=1`. The launcher checks the stored profile and logout before deleting the temporary database.
 
-The [test launcher](../tools/examples.py) creates a database and starts a server on a free port. Expect `level=1` after your language name. The launcher checks the stored profile and verifies that no sessions remain before removing the test database. To check all four, omit the language argument.
+Use `lua`, `go`, `rust` or `godot` instead of `ts` for another SDK. If Godot is outside PATH, append `--engine` and the executable path. Without a language the launcher checks four clients. Add `--engine` to include Godot. The [interactive examples](https://10kkyvl.github.io/keldryon/docs/clients/#example) show the exact source and command for each tab.
 
-## Use an existing local test server
+## Use your own local server
 
-Run the source file directly from [examples/http](https://github.com/10kkyvl/keldryon/tree/main/examples/http). The default is port 7350. Set `PORT` to use another local port. The test account stays in that database after logout. Use only disposable data.
+Start a server with a [migrated test database](api.md). The following commands create a new player on that server. Logging out leaves the profile in the database. Use disposable data. For Godot, follow the [scene setup](godot.md).
 
-| Language | Run from the repository root |
+| SDK | From the repository root with a local server on port 7350 |
 | --- | --- |
-| Lua | `lua examples/http/profile.lua` |
-| TypeScript | `node examples/http/profile.mts` |
-| Go | `go run examples/http/profile.go` |
-| Rust | `cargo run --locked --manifest-path examples/http/rust/Cargo.toml` |
+| Lua | `(cd sdk/lua && PORT=7350 lua examples/profile.lua)` |
+| TypeScript | `PORT=7350 node sdk/examples/profile.mts` |
+| Go | `(cd sdk/go && PORT=7350 go run ./examples/profile)` |
+| Rust | `PORT=7350 cargo run --locked --manifest-path sdk/rust/Cargo.toml --example profile` |
+
+Choose SDK in the [RPC reference](https://10kkyvl.github.io/keldryon/api/profile.get/) to insert a call before logout. Open “Create the client” for the expected variable. Substitute the actual player ID and version. The [HTTP examples](https://github.com/10kkyvl/keldryon/tree/main/examples/http) provide the `rpc` helper on the HTTP tab. Keep operator and dedicated server credentials out of player code.
 
 ## If a request fails
 
 | Symptom | What to check |
 | --- | --- |
-| HTTP 503 | Start the server with a [migrated database](api.md). The room demo runs without one. |
+| HTTP 503 | Start with a migrated database. The room demo runs without one. |
 | HTTP 409 during registration | That name already exists. Use the launcher for a fresh database. |
-| HTTP 409 on a save | Version 0 creates a profile. Read its current version before [replacing it](data.md). |
+| HTTP 409 on save | Version 0 creates a profile. Read the current version before [replacing data](data.md). |
 | HTTP 401 | Use the session token from this run. Logout invalidates it. |
+| Timeout during a write | Read current state. A lost reply can follow a committed write. |
 
-The [RPC reference](https://10kkyvl.github.io/keldryon/api/) uses the same `rpc` helper. Paste a call inside the program before logout. Substitute IDs and versions returned by your server. Never include operator or dedicated server keys in a game client.
+Run `python3 -B tools/examples.py --replay ts` to verify that a repeated save gets the same receipt. Use `--rotation ts` to rehearse [recovery](auth.md) if saving credentials fails after confirmation. Replace `ts` with your SDK. Both scenarios use disposable data.

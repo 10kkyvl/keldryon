@@ -12,6 +12,8 @@ import shutil
 import signal
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
+import examples
 
 import alpha
 import backup
@@ -120,7 +122,7 @@ def main():
         check=True,
         timeout=15,
     )
-    print("TypeScript and Godot generation checked", flush=True)
+    print("Generation checked for all five SDKs", flush=True)
     engine = shutil.which(args.engine)
     if not engine:
         reason = "SKIPPED Godot scene: engine unavailable"
@@ -137,6 +139,22 @@ def main():
     if not stable:
         raise SystemExit("Expected Godot 4.8 stable or 4.7.2 stable")
     print(f"Running Godot {stable[1]}", flush=True)
+    with TemporaryDirectory(prefix="keldryon-guest-") as work:
+        script = (ROOT / "sdk/tests/guest.gd").read_text()
+        command = examples.stage_godot(Path(work), engine, script)
+        with alpha.start({"KELDRYON_PORT": "0"}) as (port, _, _):
+            output = subprocess.run(
+                command,
+                env=examples.environment(port),
+                cwd=work,
+                check=True,
+                stdout=subprocess.PIPE,
+                timeout=25,
+            )
+        postgres.require(
+            b"guest checks OK" in output.stdout.splitlines(), "Guest checks failed"
+        )
+        print("Godot event validation, idle wait and disconnect OK", flush=True)
     postgres.disposable(partial(play, engine, args.show))
 
 

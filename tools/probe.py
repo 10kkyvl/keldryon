@@ -15,7 +15,9 @@ RELAY = "rooms::tests::session_expiry_blocks_sender_before_timer_cleanup"
 
 def snapshot(work):
     manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
-    for pattern in manifest["package"]["include"]:
+    # Cargo excludes the nested Rust SDK crate from the server package.
+    # Copy its actual generated file too, so the baseline catches stale clients.
+    for pattern in [*manifest["package"]["include"], "sdk/rust/src/operations.rs"]:
         # A leading slash anchors a Cargo glob at the package root.
         pattern = pattern.removeprefix("/")
         if ".." in Path(pattern).parts or Path(pattern).is_absolute():

@@ -27,7 +27,7 @@
   <div class="reading">
     <Article {ru} doc={data.doc} />
     {#if data.examples}<section id="example">
-        <h2>{ru ? 'Сохранение уровня' : 'Save a level'}</h2>
+        <h2>{ru ? 'Примеры с запуском' : 'Runnable examples'}</h2>
         <CodeTabs {ru} full code={data.examples} />
       </section>
       <article>{@html data.doc.after}</article>
@@ -37,10 +37,33 @@
         <p>
           {data.sample.summary}
           <a href={guide('clients', ru) + '#example'}>
-            {ru ? 'Функция rpc и запуск' : 'The rpc helper and setup'}
+            {ru ? 'Пример с запуском' : 'Run the full program'}
           </a>
         </p>
         {#key data.sample.name}<CodeTabs {ru} code={data.sample.code} />{/key}
+      </section>
+    {/if}
+    {#if data.exercise}
+      <section id="exercise">
+        <h2>
+          {data.exercise.name === 'rotation'
+            ? ru
+              ? 'Сбой при смене секрета'
+              : 'Interrupted secret rotation'
+            : ru
+              ? 'Повтор сохранения'
+              : 'Repeat a save'}
+        </h2>
+        <p>
+          {data.exercise.name === 'rotation'
+            ? ru
+              ? 'Пример прерывает запись после подтверждения и восстанавливает доступ. Отзывать вторую сессию можно только у созданного здесь тестового игрока.'
+              : 'Interrupt the local write after confirmation and recover access. Only the new test account is known to have no other devices.'
+            : ru
+              ? 'Отправьте один набор изменений дважды. Номер версии и квитанция должны совпасть.'
+              : 'Send the same batch twice. Verify that both the version and the receipt match.'}
+        </p>
+        {#key data.exercise.name}<CodeTabs {ru} full code={data.exercise.code} />{/key}
       </section>
     {/if}
     <div class="pager">
@@ -54,5 +77,14 @@
     {#if data.doc.toc.length}<h3>{ru ? 'На этой странице' : 'On this page'}</h3>{/if}
     {#each data.doc.toc as item}<a href="#{item.id}">{item.text}</a>{/each}
     {#if data.sample}<a href="#example">{ru ? 'Пример' : 'Example'} · {data.sample.name}</a>{/if}
+    {#if data.exercise}<a href="#exercise">
+        {data.exercise.name === 'rotation'
+          ? ru
+            ? 'Сбой при смене секрета'
+            : 'Interrupted secret rotation'
+          : ru
+            ? 'Повтор сохранения'
+            : 'Repeat a save'}
+      </a>{/if}
   </aside>
 </div>

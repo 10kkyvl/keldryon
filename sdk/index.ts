@@ -1,4 +1,4 @@
-import { operations } from "./operations.ts";
+import { operations, scopes } from "./operations.ts";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Scalars = { string: string; number: number; boolean: boolean; json: Json };
@@ -19,10 +19,22 @@ export type Operation = keyof typeof operations;
 export type Input<K extends Operation> = Decode<(typeof operations)[K]["input"]>;
 export type Output<K extends Operation> = Decode<(typeof operations)[K]["output"]>;
 
-type Public = "auth.register" | "auth.login" | "auth.login_external";
-type Admin = Extract<Operation, `admin.${string}`>;
-type Server = Extract<Operation, `server.${string}`>;
-type Player = Exclude<Operation, Public | Admin | Server>;
+type Role = (typeof scopes)[Operation];
+type AllowedFor<R extends Role> = {
+  [K in Operation]: (typeof scopes)[K] extends R ? K : never;
+}[Operation];
+type Public = AllowedFor<"public">;
+type Admin = AllowedFor<"admin">;
+type Server = AllowedFor<"server">;
+type Player = AllowedFor<"player">;
+
+// Keep the small Client interface so existing custom transports still type-check.
+export type Sdk<Allowed extends Operation> = Client<Allowed> & {
+  readonly [Group in Allowed extends `${infer Prefix}.${string}` ? Prefix : never]: {
+    readonly [K in Allowed as K extends `${Group}.${infer Method}` ? Method : never]:
+      (input: Input<K>) => Promise<Output<K>>;
+  };
+};
 
 export interface Client<Allowed extends Operation> {
   call<K extends Allowed>(operation: K, input: Input<NoInfer<K>>): Promise<Output<K>>;
@@ -97,15 +109,47 @@ function encode(input: unknown, shape: Shape): string {
   throw new RpcError(0, "invalid_input");
 }
 
-function scope(operation: Operation) {
-  if (operation === "auth.register" || operation === "auth.login" || operation === "auth.login_external") return "public";
-  if (operation.startsWith("server.")) return "server";
-  return operation.startsWith("admin.") ? "admin" : "player";
+async function readReply(response: Response): Promise<string> {
+  const limit = 4 * 1024 * 1024;
+  const reader = response.body?.getReader();
+  if (!reader) throw new RpcError(response.status, "invalid_response");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let length = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (!done) length += value.byteLength;
+      if (length > limit) throw new RpcError(response.status, "invalid_response");
+      try {
+        text += decoder.decode(value, { stream: !done });
+      } catch {
+        throw new RpcError(response.status, "invalid_response");
+      }
+      if (done) return text;
+    }
+  } catch (error) {
+    if (error instanceof RpcError) await reader.cancel();
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function bindMethods<K extends Operation>(base: Client<K>, role: Role): Sdk<K> {
+  const groups: Record<string, Record<string, unknown>> = Object.create(null);
+  for (const name of Object.keys(scopes) as Operation[]) {
+    if (scopes[name] !== role) continue;
+    const [group, method] = name.split(".") as [string, string];
+    const bucket = groups[group] ??= Object.create(null);
+    bucket[method] = (input: Input<K>) => base.call(name as K, input);
+  }
+  return Object.assign(base, groups) as Sdk<K>;
 }
 
 function client<Allowed extends Operation>(
-  port: number, role: ReturnType<typeof scope>, token?: string, deadline?: AbortSignal,
-): Client<Allowed> {
+  port: number, role: Role, token?: string, deadline?: AbortSignal,
+): Sdk<Allowed> {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new RpcError(0, "invalid_port");
   }
@@ -113,10 +157,10 @@ function client<Allowed extends Operation>(
   if (role !== "public" && (typeof token !== "string" || !format.test(token))) {
     throw new RpcError(0, "invalid_credentials");
   }
-  return {
+  return bindMethods<Allowed>({
     async call<K extends Allowed>(operation: K, input: Input<NoInfer<K>>): Promise<Output<K>> {
       if (typeof operation !== "string" || !Object.hasOwn(operations, operation)
-        || scope(operation) !== role) {
+        || scopes[operation] !== role) {
         throw new RpcError(0, "invalid_operation");
       }
       const spec = operations[operation];
@@ -133,8 +177,9 @@ function client<Allowed extends Operation>(
           credentials: "omit", cache: "no-store", redirect: "error",
         });
         status = response.status;
-        text = await response.text();
-      } catch {
+        text = await readReply(response);
+      } catch (error) {
+        if (error instanceof RpcError) throw error;
         if (signal.aborted) throw new RpcError(status, "timeout");
         throw new RpcError(status, "transport");
       }
@@ -151,21 +196,21 @@ function client<Allowed extends Operation>(
       }
       throw new RpcError(status, "invalid_response");
     },
-  };
+  }, role);
 }
 
-export function publicClient(port: number): Client<Public> {
+export function publicClient(port: number): Sdk<Public> {
   return client(port, "public");
 }
 
-export function playerClient(port: number, token: string, deadline?: AbortSignal): Client<Player> {
+export function playerClient(port: number, token: string, deadline?: AbortSignal): Sdk<Player> {
   return client(port, "player", token, deadline);
 }
 
-export function adminClient(port: number, key: string): Client<Admin> {
+export function adminClient(port: number, key: string): Sdk<Admin> {
   return client(port, "admin", key);
 }
 
-export function serverClient(port: number, key: string): Client<Server> {
+export function serverClient(port: number, key: string): Sdk<Server> {
   return client(port, "server", key);
 }

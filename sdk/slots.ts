@@ -1,5 +1,5 @@
 // Example schema for player-editable preferences. Each part has its own version.
-import type { Input, Json, playerClient } from "./index.ts";
+import type { Client, Input, Json } from "./index.ts";
 
 export type SlotData = {
   position: { x: number; y: number };
@@ -41,7 +41,7 @@ export function prepareSlot(
 }
 
 export async function loadSlot(
-  client: ReturnType<typeof playerClient>, ownerId: number, slot: string,
+  client: Client<"object.get_many">, ownerId: number, slot: string,
 ): Promise<LoadedSlot> {
   const keys = names(slot);
   const { items } = await client.call("object.get_many", { owner_id: ownerId, names: keys });

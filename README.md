@@ -2,9 +2,11 @@
 
 Keldryon is a Rust backend for multiplayer games. Run a WebSocket room or a real-time race on your machine. Add PostgreSQL for sign-in, matchmaking, saves, social features and server-checked rewards.
 
-**Local alpha** · [Website](https://10kkyvl.github.io/keldryon/) · [Русский](https://10kkyvl.github.io/keldryon/ru/) · [Install](docs/install.md) · [Lua, TypeScript, Go and Rust](docs/clients.md) · [Documentation](docs/README.md) · [API](https://10kkyvl.github.io/keldryon/api/) · [AI skills](docs/skills.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Changelog](CHANGELOG.md)
+**Local alpha** · [Website](https://10kkyvl.github.io/keldryon/) · [Русский](https://10kkyvl.github.io/keldryon/ru/) · [Install](docs/install.md) · [SDKs and examples](docs/clients.md) · [Documentation](docs/README.md) · [API](https://10kkyvl.github.io/keldryon/api/) · [AI skills](docs/skills.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Changelog](CHANGELOG.md)
 
 Version 0.4.0 adds [regional placement and worker draining](docs/cluster.md), [studio sign-in](docs/auth.md) and [dedicated game servers](docs/dispatch.md). Use synthetic data on one trusted machine. Keep the server off the public internet.
+
+Try the [same program in five languages](https://10kkyvl.github.io/keldryon/docs/clients/#example). All five SDKs use the RPC definitions in `api/*.json`. The code tabs show runnable programs from the checkout. The SDKs are distributed as source with this repository.
 
 ## First room
 
@@ -76,6 +78,7 @@ To keep data, prepare an empty database owned by a dedicated local role. Set `KE
 
 To administer this database, supply a separate randomly generated `KELDRYON_ADMIN_TOKEN` to the server and visit `http://127.0.0.1:7350/console/`. The administrative API is disabled when the key is absent.
 
+- [Lua](docs/lua.md), [Go](docs/go.md) and [Rust](docs/rust.md) clients for RPC and guest rooms
 - [TypeScript SDK and Node guest rooms](docs/sdk.md)
 - [Two-player Godot scene](docs/godot.md) and [installed client compatibility](docs/compatibility.md)
 - [Private save slots and atomic writes](docs/data.md)

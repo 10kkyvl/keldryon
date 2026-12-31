@@ -65,3 +65,11 @@ JSON. Integral numbers become Godot integers after validation. Fractions
 use double precision. Runtime limits are 96 nested levels and 4 MiB per
 response. See the [TypeScript guide](sdk.md) for shared contract generation
 and [compatibility checks](compatibility.md).
+
+## Native guest rooms and account recovery
+
+Copy `sdk/guest.gd` into your Godot project and add an instance as a child node. For a full example use the WebSocket tab on [the example page](clients.md). Run `python3 -B tools/examples.py --guest godot` from a checkout with a built server. The script starts two native clients, checks delivery, leaves and reconnects. Browser exports cannot send the required upgrade header.
+
+Call `await guest.open(port)`, then `guest.create()` and `await guest.next()`. Check the local error first and inspect the returned event before reading a room code. Admission allows six seconds. Waiting for an event allows 65 seconds. Close the guest before reconnecting. A new connection starts outside any room.
+
+For persistent RPCs keep `client.gd`, `operations.gd` and `rotation.gd` together. Add the client to the scene tree before a call. Check `reply.has("data")` even after HTTP 200. For secret changes, create a rotation node with the same port. Its `rotate_secret` callback must save the record atomically and return true. If the saved record contains `next`, use `resume_rotation`. See [interrupted storage](auth.md).

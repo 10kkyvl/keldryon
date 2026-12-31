@@ -10,6 +10,8 @@
       ? {
           'keldryon-start':
             'запусти три клиента. Кто из них не получил сообщение? Проверь, что все комнаты закрылись.',
+          'keldryon-sdk':
+            'проверь сохранение в SDK для Rust и повтори запись с тем же идентификатором.',
           'keldryon-typescript':
             'подключи двух локальных гостей через TypeScript и проверь доставку сообщения.',
           'keldryon-godot':
@@ -20,6 +22,8 @@
       : {
           'keldryon-start':
             'run the three-client room demo. Which client was isolated? Check that all rooms closed.',
+          'keldryon-sdk':
+            'verify a save using the Rust SDK and repeat the write with the same request ID.',
           'keldryon-typescript':
             'connect two local guests with the TypeScript SDK and verify message delivery.',
           'keldryon-godot':
@@ -81,7 +85,7 @@
       </div>
       <details>
         <summary>{ru ? 'Прочитать инструкцию' : 'Read instructions'}</summary>
-        <pre>{skill.raw}</pre>
+        <pre class="syntax">{@html skill.html}</pre>
       </details>
     </section>
   {/each}

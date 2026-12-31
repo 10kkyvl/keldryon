@@ -129,7 +129,8 @@ def main():
             r"\bpython3 (?:-B )?([\w./-]+\.py)\b", workflow.read_text()
         ):
             require(
-                script.startswith(("tools/", "sdk/")) and (root / script).is_file(),
+                (script.startswith(("tools/", "sdk/")) or script == "site/check-sdk.py")
+                and (root / script).is_file(),
                 "Missing public CI script: " + script,
             )
     docker = (root / ".dockerignore").read_text().splitlines()

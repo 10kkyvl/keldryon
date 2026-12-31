@@ -144,6 +144,10 @@ def controls():
         sources = [
             "sdk/generate.py",
             "sdk/godot.py",
+            "sdk/roles.py",
+            "sdk/gen_go.py",
+            "sdk/gen_rust.py",
+            "sdk/gen_lua.py",
             "tools/compat.py",
             "fixtures/v1/room.json",
             *(SNAPSHOT / name for name in PIN),
@@ -156,12 +160,50 @@ def controls():
         schema.write_text(json.dumps(old))
         generate = [sys.executable, "-B", "sdk/generate.py"]
         subprocess.run(generate, cwd=work, timeout=10, check=True)
+        # One additive operation must reach every language through the same entry point.
+        generated = [
+            "operations.ts",
+            "operations.gd",
+            "go/operations.go",
+            "rust/src/operations.rs",
+            "lua/keldryon/operations.lua",
+        ]
+        schema.write_text(
+            json.dumps(
+                {
+                    **old,
+                    "example.inspect": {
+                        "input": {"slot_id": "number", "names?": ["string"]},
+                        "output": {"found": "boolean"},
+                    },
+                }
+            )
+        )
+        drift = subprocess.run(
+            [*generate, "--check"], cwd=work, capture_output=True, text=True, timeout=10
+        )
+        if drift.returncode != 1 or not all(name in drift.stderr for name in generated):
+            raise SystemExit("New operation did not invalidate all five SDKs")
+        subprocess.run(generate, cwd=work, timeout=10, check=True)
+        for name in generated:
+            if b"example.inspect" not in (work / "sdk" / name).read_bytes():
+                raise SystemExit(f"Missing new operation in {name}")
+        schema.write_text(json.dumps(old))
+        subprocess.run(generate, cwd=work, timeout=10, check=True)
         targets = [schema, work / "sdk/operations.ts", work / "sdk/operations.gd"]
         for path in targets:
             data = path.read_bytes()
             if data.count(b'"take": "number"') != 1:
                 raise SystemExit("Expected one move argument in each contract")
             path.write_bytes(data.replace(b'"take": "number"', b'"take": "string"'))
+        targets.extend(
+            work / "sdk" / name
+            for name in (
+                "go/operations.go",
+                "lua/keldryon/operations.lua",
+                "rust/src/operations.rs",
+            )
+        )
         before = [path.read_bytes() for path in targets]
         for reason in (
             "v1 incompatible: match.move.input.take",

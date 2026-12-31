@@ -1,7 +1,7 @@
 <script>
   import { ArrowRight, Play, Terminal, RotateCcw } from '@lucide/svelte';
   import Room from '../../lib/Room.svelte';
-  import { root, guide, repo } from '../../lib/paths.js';
+  import { root, guide } from '../../lib/paths.js';
   import Copy from '../../lib/Copy.svelte';
   import { onDestroy } from 'svelte';
   let { data } = $props();
@@ -24,7 +24,7 @@
       ru
         ? 'Нужны только Git и стабильный Rust. Два игрока обменяются сообщением. Третий в соседней комнате его не получит.'
         : 'All you need is Git and stable Rust. Two players exchange a message. A third player in the next room never sees it.',
-      'git clone ' + repo + '.git\ncd keldryon\ncargo run --locked -- demo',
+      data.commands[0],
       'install'
     ],
     [
@@ -32,7 +32,7 @@
       ru
         ? 'Запустите гостевой клиент из папки проекта. Нужны Node 26 и Python 3.11+ для тестового сервера.'
         : 'Connect a guest to a temporary WebSocket server. Run from the checkout with Node 26 and Python 3.11+.',
-      'cargo build --locked\npython3 -B tools/guest.py',
+      data.commands[1],
       'sdk'
     ],
     [
@@ -40,7 +40,7 @@
       ru
         ? 'На Linux или macOS запустите гонку для двух игроков. Python 3.11+ запускает клиентов, а сервер на Rust ведёт гонку.'
         : 'Run a two-player race in its own Rust process. Use Python 3.11+ from the project root on Linux or macOS.',
-      'cargo build --locked\npython3 -B tools/arena.py',
+      data.commands[2],
       'arena'
     ],
     [
@@ -48,7 +48,7 @@
       ru
         ? 'Два клиента Godot 4.8 сыграют матч без окон. Для проверки нужны Python 3.11+ и утилиты PostgreSQL 16.'
         : 'Run two Godot 4.8 clients headlessly. The test launcher needs Python 3.11+ and PostgreSQL 16 tools.',
-      'cargo build --locked\npython3 -B tools/godot.py --require-engine',
+      data.commands[3],
       'godot'
     ]
   ]);
@@ -134,10 +134,11 @@
       <div class="code-bar">
         <span><Terminal size={16} />{ru ? 'Терминал' : 'Terminal'}</span>{#key tab}<Copy
             {ru}
-            text={trial[2]}
+            text={trial[2].text}
           />{/key}
       </div>
-      <pre>{#each trial[2].split('\n') as line}<span class="cmd"><b>$</b>{line}</span>{/each}</pre>
+      <pre>{#each trial[2].html as line}<span class="cmd syntax"><b>$</b>{@html line}</span
+          >{/each}</pre>
     </div>
   </div>
 </section>

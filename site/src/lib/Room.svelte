@@ -95,7 +95,7 @@
         <ArrowRight size={14} />
         {ru ? 'Сервер' : 'Server'}
       </span>
-      <code>{JSON.stringify(frame.send)}</code>
+      <code class="syntax">{@html frame.sendHtml}</code>
     </div>
     <div class="line">
       <span>
@@ -107,7 +107,7 @@
             : 'Players 1 & 2'
           : (ru ? 'Игрок ' : 'Player ') + frame.client}
       </span>
-      <code>{JSON.stringify(frame.expect)}</code>
+      <code class="syntax">{@html frame.expectHtml}</code>
     </div>
     <p>{steps[active][1]}</p>
   </div>

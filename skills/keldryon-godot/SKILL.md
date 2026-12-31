@@ -13,3 +13,5 @@ Find the matching checkout and read [Godot setup](https://10kkyvl.github.io/keld
 3. Verify the two local clients reach the same final match state and a single award. Keep player credentials in the test launcher's input channel. Do not serialize tokens in a scene or inspector field.
 
 If the engine is missing, report the missing run explicitly. Generation alone only checks bindings. Return the scene path, engine version, observed outcome and any unverified steps.
+
+For native guest rooms use sdk/guest.gd and run `python3 -B tools/examples.py --guest godot`. For interrupted credential storage use sdk/rotation.gd and `--rotation godot`. Inspect the data or error field even after HTTP 200.

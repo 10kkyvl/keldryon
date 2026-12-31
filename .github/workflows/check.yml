@@ -26,17 +26,31 @@ jobs:
           node --test sdk/test.mjs sdk/compat.mjs
           python3 -B tools/guest.py
           KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/alpha.py sdk
-      - name: Run the published examples and compare all four RPC variants
+      - name: Test the five SDKs, four direct HTTP clients and published snippets
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends lua5.4 lua-socket lua-dkjson
+          sudo apt-get install -y --no-install-recommends lua5.4 lua-socket lua-dkjson lua-luaossl
           sdk_tools="$RUNNER_TEMP/alpha-sdk"
           ln -s "$(command -v lua5.4)" "$sdk_tools/lua"
           export PATH="$sdk_tools:$sdk_tools/node_modules/.bin:$PATH"
-          KELDRYON_PG_BIN="$(pg_config --bindir)" python3 -B tools/examples.py
+          export KELDRYON_PG_BIN="$(pg_config --bindir)"
+          engine="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+          curl -fsSL --retry 3 --max-time 120 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o "$engine.zip"
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  $engine.zip" | sha256sum -c -
+          unzip -q "$engine.zip" -d "$RUNNER_TEMP"
+          (cd sdk/lua && lua test.lua)
+          (cd sdk/go && go mod verify && go test -race ./... && go vet ./...)
+          (cd sdk/rust && cargo fmt --check && cargo test --locked && cargo clippy --all-targets --locked -- -D warnings)
+          python3 -B tools/examples.py
+          for mode in sdk guest replay rotation; do
+            python3 -B tools/examples.py "--$mode" --engine "$engine"
+          done
+          python3 -B tools/godot.py --require-engine --engine "$engine"
           cd site
           npm ci --ignore-scripts --no-audit --no-fund
           node test-calls.mjs
+          cd ..
+          python3 -B site/check-sdk.py --engine "$engine"
       - name: Exercise all operations and restore an isolated backup
         run: |
           export KELDRYON_PG_BIN="$(pg_config --bindir)"

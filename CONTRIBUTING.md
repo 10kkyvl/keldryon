@@ -95,16 +95,27 @@ python3 -B tools/match_cost.py
 
 The [cluster drill](docs/cluster.md) uses private local listeners. The [dispatch check](docs/dispatch.md) runs each gameplay process with an empty environment. The full Alpha run also links studio subjects and plays a regional race. The SDK scenario needs Node 26 and injects lost replies around live calls. The [upgrade drill](docs/upgrade.md) accepts a verified previous 0.3.0 binary with `--from-version 0.3.0`.
 
-## Check the HTTP examples
+## Check the SDKs and HTTP examples
 
-For a quick Rust check use `cargo test --locked`. The full suite reads Cargo manifests with Python's `tomllib` (3.11+). To test the published [profile examples](docs/clients.md), install PostgreSQL 16 tools, Node 26, Go 1.26 and Lua 5.4 with LuaSocket and dkjson. Set `KELDRYON_PG_BIN` if the database tools are outside PATH.
+For a quick Rust check use `cargo test --locked`. The full suite reads Cargo manifests with Python's `tomllib` (3.11+). To test the published [profile examples](docs/clients.md), install PostgreSQL 16 tools, Node 26, TypeScript 7, Go 1.26, native Godot 4.8 and Lua 5.4 with LuaSocket, dkjson and luaossl. Follow the [Lua setup](docs/lua.md) for the native modules. Set `KELDRYON_PG_BIN` if the database tools are outside PATH.
 
 ```sh
 cargo build --locked
 python3 -B tools/examples.py
+python3 -B tools/examples.py --sdk --engine godot
+python3 -B tools/examples.py --guest --engine godot
+python3 -B tools/examples.py --replay --engine godot
+python3 -B tools/examples.py --rotation --engine godot
+(cd sdk/lua && lua test.lua)
+(cd sdk/go && go test -race ./... && go vet ./...)
+(cd sdk/rust && cargo test --locked && cargo clippy --all-targets --locked -- -D warnings)
 ```
 
-This runs the four clients on a disposable local server, verifies saved profiles and checks logout. To run only one, pass `lua`, `ts`, `go` or `rust`. After installing the site dependencies, run `node test-calls.mjs` from `site/`. This second test records the generated calls locally and compares them with the schemas and each other. It does not execute the operations against a server.
+The first launcher run exercises four direct HTTP examples. The other runs check profile persistence, WebSocket exchange, one receipt per repeated save and recovery after interrupted credential storage. Use a path in place of `godot` if needed. To run one SDK, pass `lua`, `ts`, `go`, `rust` or `godot` after the mode. Without `--engine` a multi-client run omits Godot. All persistent runs check that no sessions remain.
+
+The five SDKs ship as source in this repository. Use the full checkout for client development. The Rust client has its own Cargo manifest and lockfile. Its crate is separate from the server package. Keep generated artifacts in Git. Run `python3 -B sdk/generate.py` after editing `api/*.json`. The generators share `sdk/roles.py`. The TypeScript factories build named methods from the generated scopes. Run `python3 -B sdk/generate.py --check` to detect stale output and `python3 -B tools/compat.py --test` to verify the installed contract.
+
+After installing the site dependencies run `(cd site && node test-calls.mjs)` and `python3 -B site/check-sdk.py --engine godot` from the root. The first compares direct HTTP call arguments. The second runs the generated SDK fragments against a local recorder, verifies the path, body and role, and checks that each SDK recognizes the synthetic 400 response. Only the live scenarios above check game state.
 
 ## Documentation site
 
@@ -120,7 +131,7 @@ npm run preview
 
 Open the printed local address under `/keldryon/`. Restart preview after rebuilding. For interactive UI edits use `npm run dev`. Rebuild after changing server-side Markdown, templates, schemas or downloadable files.
 
-- Edit [guide sources](docs/README.md) and add a corresponding guide in `docs/ru/`. Update both indexes and `site/src/lib/server/menu.js`. Keep heading links stable. For each operation in `api/*.json` update both summaries in `site/src/lib/server/descriptions.js` and check argument examples in `calls.js`. Use the profile programs in `examples/http/` as the source for complete runnable examples.
+- Edit [guide sources](docs/README.md) and add a corresponding guide in `docs/ru/`. Update both indexes and `site/src/lib/server/menu.js`. Keep heading links stable. For each operation in `api/*.json` update both summaries in `site/src/lib/server/descriptions.js` and check argument examples in `calls.js`. The site reads runnable programs from `sdk/examples/`, each SDK's examples folder and `examples/http/`. The reference uses the same schema and generated naming functions through `site/sdk.py`. Shiki reads the language tags in Markdown and highlights at build time. Add a language tag to each code fence. Keep literal output tagged `text`. Dependabot checks the single Shiki dependency monthly and sends updates through the regular site build and browser tests.
 - The interactive room walkthrough uses selected messages from [the v1 fixture](fixtures/v1/room.json). Keep its senders, recipients and example steps aligned with the [room protocol](docs/protocol.md). The walkthrough runs in the browser without opening a socket.
 - Edit [public skills](docs/skills.md) under `skills/keldryon-*/SKILL.md` and `SKILL.ru.md`. Keep the folder and frontmatter names identical, the description specific and the instructions safe with synthetic data. Add the guide link and check the download. Each build includes the Markdown, a ZIP with the license, and text indexes for assistants.
 - Commit sources and the npm lockfile. The [workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/check.yml) checks pull requests and pushes. Only the current main revision in the upstream repository can publish `site/build` to GitHub Pages after both CI jobs pass. A failed check leaves the existing site in place. To roll back a published change, revert the affected source commit and pass the same checks. After deployment run `node smoke.mjs --published` from `site/`.

@@ -112,3 +112,45 @@ test("stored JSON rejects out-of-range numbers at any depth and preserves fracti
   assert.deepEqual((await read()).data.values, [Number.MIN_SAFE_INTEGER]);
   assert.deepEqual((await read()).data.values, [0.25]);
 });
+
+test("generated namespaces use exactly the caller's operations", async t => {
+  const { scopes } = await import("./operations.ts");
+  const { serverClient } = await import("./index.ts");
+  let count = 0;
+  const port = await listen(t, (req, res) => {
+    count++;
+    assert.equal(req.url, "/v1/rpc/profile.get");
+    req.resume();
+    res.end(JSON.stringify({ owner_id: 7, version: 1, data: { level: 2 } }));
+  });
+  const clients = {
+    public: publicClient(port), player: playerClient(port, token),
+    admin: adminClient(port, key), server: serverClient(port, "arena_" + token),
+  };
+  for (const [name, role] of Object.entries(scopes)) {
+    const [group, method] = name.split(".");
+    for (const [kind, client] of Object.entries(clients)) {
+      assert.equal(typeof client[group]?.[method], kind === role ? "function" : "undefined");
+    }
+  }
+  assert.equal((await clients.player.profile.get({ owner_id: 7 })).data.level, 2);
+  await assert.rejects(clients.player.profile.get({}), fails(0, "invalid_input"));
+  assert.equal(count, 1);
+});
+
+test("an oversized RPC reply stops at the response limit", async t => {
+  const port = await listen(t, (req, res) => {
+    req.resume();
+    res.end(JSON.stringify({owner_id: 7, version: 1, data: "x".repeat(4194304)}));
+  });
+  await assert.rejects(playerClient(port, token).call("profile.get", { owner_id: 7 }),
+    fails(200, "invalid_response"));
+});
+
+test("a complete body with invalid UTF-8 is an invalid response", async t => {
+  const port = await listen(t, (req, res) => {
+    req.resume();
+    res.end(Buffer.from([0xff]));
+  });
+  await assert.rejects(playerClient(port, token).auth.me({}), fails(200, "invalid_response"));
+});

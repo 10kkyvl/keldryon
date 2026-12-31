@@ -2,7 +2,11 @@
 
 ## Documentation website
 
-The static site on GitHub Pages uses browser local storage to remember your theme (`keldryon.theme`), documentation language (`keldryon.lang`) and programming language (`keldryon.example`). Change a selection or clear site data to reset it. The website only displays and copies sample code. Run the examples locally with disposable data. Search uses a downloaded index and processes queries in the browser. The room animation replays a local example. It sends no game messages. The site includes no analytics. GitHub serves page and asset requests under [its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+The static site on GitHub Pages uses browser local storage to remember your theme (`keldryon.theme`), documentation language (`keldryon.lang`) and programming language (`keldryon.example`). Change a selection or clear site data to reset it. Syntax highlighting is built into the static pages. The website only displays and copies sample code. Run the examples locally with disposable data. Search uses a downloaded index and processes queries in the browser. The room animation replays a local example. It sends no game messages. The site includes no analytics. GitHub serves page and asset requests under [its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+## SDK examples
+
+SDK traffic goes to the configured loopback port. Keep credentials in memory or a private store. A pending rotation contains both secrets. Replace it atomically after confirmation. The example launchers use disposable accounts, local PostgreSQL clusters and synthetic data. Running a program directly against your own database leaves those accounts and saves there.
 
 ## Guest rooms
 

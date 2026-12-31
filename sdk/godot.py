@@ -2,6 +2,8 @@
 
 import json
 
+from roles import scope
+
 
 def generate(operations):
     lines = [
@@ -18,13 +20,7 @@ def generate(operations):
         if method in seen:
             raise SystemExit("Godot RPC method name collision")
         seen.add(method)
-        role = "player"
-        if name.startswith("admin."):
-            role = "admin"
-        elif name.startswith("server."):
-            role = "server"
-        elif name in ("auth.register", "auth.login", "auth.login_external"):
-            role = "public"
+        role = scope(name)
         lines.append(f'\t"{name}": {json.dumps(spec, sort_keys=True)},')
         methods.extend(
             [

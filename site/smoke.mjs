@@ -31,6 +31,12 @@ try {
     );
   }
   const button = (name) => page.getByRole('button', { name, exact: true });
+  const example = page.locator('.sample .snippet pre code').first();
+  const choose = (name) => page.locator('.sample').getByRole('button', { name, exact: true }).click();
+  const colours = (code) =>
+    code.evaluate((el) =>
+      [...new Set(Array.from(el.querySelectorAll('span'), (s) => getComputedStyle(s).color))].sort()
+    );
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
   await open('/');
   const theme = () => page.locator('html').getAttribute('data-theme');
@@ -44,7 +50,13 @@ try {
   assert.equal(await theme(), 'light');
   await open('/docs/install/');
   assert.equal(await theme(), 'light');
+  const command = page.locator('article pre code').first();
+  const lightColours = await colours(command);
+  assert(lightColours.length >= 2);
   await button('Switch to dark theme').click();
+  const darkColours = await colours(command);
+  assert(darkColours.length >= 2);
+  assert.notDeepEqual(lightColours, darkColours);
   await open('/');
   assert.equal(await theme(), 'dark');
   await button('Watch “hello” travel').click();
@@ -93,10 +105,15 @@ try {
   assert((await page.locator('.rpc article p').first().innerText()).includes('sparks'));
   const shape = await page.locator('.schema pre').first().textContent();
   assert.deepEqual(JSON.parse(shape), methods.find((m) => m.name === 'match.move').schema.input);
-  await button('Lua').click();
-  assert(
-    (await page.locator('.sample code').innerText()).startsWith('local result = rpc("match.move"')
-  );
+  assert((await colours(page.locator('.schema pre code').first())).length >= 2);
+  assert((await example.textContent()).includes('await player.match.move('));
+  await choose('Lua');
+  assert((await example.textContent()).includes('player:match_move('));
+  await choose('HTTP');
+  assert((await example.textContent()).startsWith('local result = rpc("match.move"'));
+  await choose('SDK');
+  await page.locator('.sample summary').click();
+  assert((await page.locator('.sample details pre').textContent()).includes('k.player(port, token)'));
   await page.getByLabel('Filter operations').fill('auth.login');
   await page.locator('aside a').getByText('auth.login', { exact: true }).click();
   await page.waitForURL(host + base + '/api/auth.login/');
@@ -133,6 +150,32 @@ try {
   await lang('ru', '/ru/docs/clients/');
   await page.locator('.sample button[aria-pressed="true"]').getByText('Lua').waitFor();
   const sample = page.locator('.sample .snippet').last();
+  const languages = ['Lua', 'TypeScript', 'Go', 'Rust', 'Godot'];
+  for (const [mode, name] of [
+    ['SDK', 'profile'],
+    ['WebSocket', 'guest']
+  ]) {
+    await choose(mode);
+    const files = [
+      'lua/examples/' + name + '.lua',
+      'examples/' + name + '.mts',
+      'go/examples/' + name + '/main.go',
+      'rust/examples/' + name + '.rs',
+      'examples/' + name + '.gd'
+    ];
+    for (const [i, label] of languages.entries()) {
+      await choose(label);
+      const text = readFileSync('../sdk/' + files[i], 'utf8').trimEnd();
+      const source = sample.locator('code');
+      assert.equal(await source.textContent(), text);
+      assert((await colours(source)).length >= 3, 'Missing syntax highlighting ' + label);
+      await sample.locator('button').click();
+      assert.equal(await copied(), text);
+      assert((await example.textContent()).includes(mode === 'SDK' ? '--sdk' : '--guest'));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+  }
+  await choose('HTTP');
   for (const [label, file] of [
     ['Lua', 'profile.lua'],
     ['TypeScript', 'profile.mts'],
@@ -158,7 +201,9 @@ try {
   await page.keyboard.press('Enter');
   await lang('ru', '/ru/api/match.move/');
   await page.locator('.sample button[aria-pressed="true"]').getByText('Rust').waitFor();
-  assert((await page.locator('.sample code').innerText()).includes('json!'));
+  assert((await example.innerText()).includes('player.match_move(&MatchMoveInput'));
+  await choose('HTTP');
+  assert((await example.innerText()).includes('json!'));
   await page.reload({ waitUntil: 'networkidle' });
   await lang('ru', '/ru/api/match.move/');
   await open('/');
@@ -188,6 +233,16 @@ try {
   ]) {
     await open(url);
   }
+  for (const [route, name] of [
+    ['auth', 'rotation'],
+    ['data', 'replay']
+  ]) {
+    await open('/ru/docs/' + route + '/#exercise');
+    await page.locator('#exercise').getByRole('button', { name: 'Godot', exact: true }).click();
+    const saved = readFileSync('../sdk/examples/' + name + '.gd', 'utf8').trimEnd();
+    assert.equal(await page.locator('#exercise pre code').last().textContent(), saved);
+    assert.equal(await page.locator('#example .shelltabs [aria-pressed="true"]').innerText(), 'Godot');
+  }
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() {
@@ -208,7 +263,7 @@ try {
   assert((await sample.innerText()).includes('package main'));
   assert.deepEqual(errors, []);
   console.log(
-    'Chrome EN/RU, four languages, desktop and mobile routes, animation, room example, search, copy, API and downloads OK'
+    'Chrome EN/RU, five SDKs, four HTTP clients, highlighted source and clipboard parity, desktop and mobile routes, animation, room example, search, copy, API and downloads OK'
   );
 } finally {
   await browser.close();

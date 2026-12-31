@@ -1,3 +1,4 @@
+import { loadSlot } from "./slots.ts";
 import { adminClient, playerClient, publicClient } from "./index.ts";
 import type { Input, Output } from "./index.ts";
 
@@ -12,6 +13,16 @@ async function check(port: number, key: string) {
   };
   const saved: Output<"object.put"> = await player.call("object.put", input);
   const nextVersion: number = saved.version;
+  // Existing callers can pass a minimal transport with only call().
+  await loadSlot({ call: player.call }, account.id, "first");
+  const profile = await player.profile.get({ owner_id: account.id });
+  const profileVersion: number = profile.version;
+  // @ts-expect-error Player methods never include the admin namespace
+  await player.admin.budget({});
+  // @ts-expect-error Named methods check fields too
+  await player.profile.get({ owner_id: "bad" });
+  // @ts-expect-error auth is split between two roles
+  await access.auth.logout({});
   const page = await admin.call("admin.players", { prefix: "sa" });
   const next: number | null = page.next;
   const disabled: boolean[] = page.players.map(row => row.disabled);

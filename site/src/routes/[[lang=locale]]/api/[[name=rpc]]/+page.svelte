@@ -77,9 +77,9 @@
       </p>
       <h2>{ru ? 'Пример вызова' : 'Example call'}</h2>
       <p>
-        {ru ? 'Используйте функцию' : 'Use the'}
+        {ru ? 'Откройте' : 'Open the'}
         <a href={guide('clients', ru) + '#example'}>
-          {ru ? 'rpc из примера' : 'example rpc function'}
+          {ru ? 'полный пример' : 'complete program'}
         </a>{ru ? '. Замените тестовые значения своими.' : '. Replace sample values before running.'}
         {#if data.example.variables.length}{ru ? 'Подставьте из вашего сценария' : 'Supply your own'}
           <code>{data.example.variables.join(', ')}</code>.{/if}
@@ -93,7 +93,7 @@
             : 'A ? after a key makes it optional. After a type it allows null. An array shows the type of one element.'}
         </p>
       </details>
-      {#each Object.entries(selected.schema) as [key, shape]}
+      {#each data.shapes as { key, text, html }}
         <h2>
           {key === 'input'
             ? ru
@@ -104,8 +104,8 @@
               : 'Response schema'}
         </h2>
         <div class="snippet schema">
-          <div class="code-bar">JSON <Copy {ru} text={JSON.stringify(shape, null, 2)} /></div>
-          <pre><code>{JSON.stringify(shape, null, 2)}</code></pre>
+          <div class="code-bar">JSON <Copy {ru} {text} /></div>
+          <pre><code class="syntax">{@html html}</code></pre>
         </div>
       {/each}
     </article>

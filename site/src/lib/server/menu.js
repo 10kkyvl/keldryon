@@ -15,7 +15,10 @@ const sections = [
     'Подключение',
     [
       ['protocol', 'WebSocket rooms', 'Комнаты WebSocket'],
+      ['lua', 'Lua', 'Lua'],
       ['sdk', 'TypeScript', 'TypeScript'],
+      ['go', 'Go', 'Go'],
+      ['rust', 'Rust', 'Rust'],
       ['godot', 'Godot', 'Godot'],
       ['compatibility', 'Client compatibility', 'Совместимость']
     ]
