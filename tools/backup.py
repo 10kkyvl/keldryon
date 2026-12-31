@@ -140,6 +140,12 @@ def local_clients(folder, root, env):
     env = dict(env, PGHOST=str(root), PGPORT=postgres.PORT)
 
     def run(tool, *args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL):
+        if tool == "pg_dump":
+            # On Linux pg_dump can reopen stdout in append mode. Its seek back
+            # to update the catalog then appends a second catalog after the data.
+            # Let it open the private file itself. Compose uses a pipe instead.
+            args = (*args, "--file", str(Path(stdout.name).resolve()))
+            stdout = subprocess.DEVNULL
         return subprocess.run(
             [folder / tool, *args],
             cwd=root,

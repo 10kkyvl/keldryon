@@ -20,8 +20,11 @@ The [drill](../tools/recovery.py) takes no arguments. It starts two successive
 PostgreSQL clusters with private Unix sockets and separate game processes on
 loopback. It uses the compiled server, real HTTP calls and the same
 [dump and restore functions](../tools/backup.py) as the Compose helper.
-It ignores inherited connection settings. Docker, a hosted account and
-existing databases are unnecessary.
+In this drill `pg_dump` opens the private output file directly so it can
+update the catalog in place. Redirecting its output to a file opened in
+append mode can leave a second catalog after the data. Compose streams the
+archive over a pipe. The drill ignores inherited connection settings.
+Docker, a hosted account and existing databases are unnecessary.
 
 1. Two players register. One saves a profile and a private object. The pair
    finish one match and play the first move of another with a 300-second turn.
