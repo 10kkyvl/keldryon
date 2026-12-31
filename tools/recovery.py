@@ -2,7 +2,6 @@
 
 from pathlib import Path
 import secrets
-import shutil
 import signal
 import subprocess
 import sys
@@ -116,19 +115,51 @@ def verify(call, snapshot):
     assert rewards(call, a, b, other, done)[1:] == history
 
 
-def reject_damage(run, sql, archive):
-    # Keep the catalog readable but interrupt data loading inside the transaction.
-    damaged = archive.with_suffix(".partial")
-    shutil.copy(archive, damaged)
-    with damaged.open("r+b") as stream:
-        stream.truncate(archive.stat().st_size - 64)
+def catalog_size(run, data):
+    # Ask the installed reader where the catalog ends. Compression and the
+    # number of schema objects can change how much table data follows it.
+    low, high = 0, len(data)
+    with tempfile.TemporaryFile() as stream:
+        while high - low > 1:
+            mid = (low + high) // 2
+            stream.seek(0)
+            stream.write(data[:mid])
+            stream.truncate()
+            stream.seek(0)
+            try:
+                run("pg_restore", "--list", stdin=stream)
+            except subprocess.CalledProcessError as error:
+                if error.returncode != 1:
+                    raise
+                low = mid
+            else:
+                high = mid
+    return high
+
+
+def reject_damage(run, sql, damaged, target):
     try:
-        backup.restore(run, damaged, "incomplete", "bootstrap")
+        backup.restore(run, damaged, target, "bootstrap")
     except subprocess.CalledProcessError as error:
         assert Path(error.cmd[0]).name == "pg_restore" and "--list" not in error.cmd
     else:
-        raise AssertionError("Truncated archive accepted")
-    assert sql("incomplete", postgres.EMPTY) == b"t"
+        raise AssertionError(f"Truncated archive accepted: {target}")
+    assert sql(target, postgres.EMPTY) == b"t"
+
+
+def check_truncation(run, sql, archive):
+    # Only the small synthetic fixture is read into memory. Never modify the dump.
+    data = archive.read_bytes()
+    start = catalog_size(run, data)
+    middle = (start + len(data)) // 2
+    assert 0 < start < middle < len(data) - 64
+    for target, end in (("mid_data", middle), ("short_tail", len(data) - 64)):
+        with tempfile.NamedTemporaryFile(dir=archive.parent) as stream:
+            stream.write(data[:end])
+            stream.flush()
+            damaged = Path(stream.name)
+            assert damaged.stat().st_size == end
+            reject_damage(run, sql, damaged, target)
 
 
 def drill(archive):
@@ -158,7 +189,7 @@ def drill(archive):
             )
             backup.dump(run, archive, "original")
             assert archive.stat().st_mode & 0o077 == 0
-            reject_damage(run, sql, archive)
+            check_truncation(run, sql, archive)
             a, b = (p["token"] for p in snapshot[0])
             assert check_snapshot(call, a, b, snapshot)["epoch"] > 0
             assert call("admin.overview", {}, admin)["sessions"] == 2

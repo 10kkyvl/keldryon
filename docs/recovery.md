@@ -26,9 +26,11 @@ existing databases are unnecessary.
 1. Two players register. One saves a profile and a private object. The pair
    finish one match and play the first move of another with a 300-second turn.
    The drill takes an owner-only snapshot while the game is idle between moves.
-2. A truncated copy passes the catalog check and fails during import into
-   another database. The transaction leaves that database without the game
-   schema. Both original sessions still work. The drill checks the original
+2. The drill finds the shortest prefix that `pg_restore --list` can read.
+   It cuts one copy halfway through the remaining data and removes the last
+   64 bytes from a second copy. Each catalog must open, each import must fail
+   and each new database must be left without the game schema. Both original
+   sessions still work. The drill checks the original
    records, results and reward before stopping the game and removing the cluster.
 3. A new cluster imports the intact archive. The game starts without an
    administrator key. The old key receives `403 admin_disabled`, both old
