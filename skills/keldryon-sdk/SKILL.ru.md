@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Подключение игры через SDK
 
+Для Keldryon `vX.Y.Z` проверь тег сервера и наличие `SHA256SUMS` в [выпуске GitHub](https://github.com/10kkyvl/keldryon/releases). Используй [пакеты SDK](https://10kkyvl.github.io/keldryon/ru/docs/packages/), `docs-ru.md` и `skills-ru.zip` одного выпуска. Если пакеты ещё не готовы, используй исходники того же коммита.
+
 Найди локальный проект Keldryon и прочитай [руководство с примерами](https://10kkyvl.github.io/keldryon/ru/docs/clients/). Выбери язык игры. Используй временную базу и тестовых игроков. Не выводи токены, билеты и данные игроков в код, аргументы запуска или журналы.
 
 1. В корне проверь `python3 -B sdk/generate.py --check`. Найди метод в api/*.json и его роль в sdk/roles.py. Код лежит в sdk/lua, sdk/go, sdk/rust и sdk для TypeScript и Godot. Не включай ключи доверенных служб и администратора в клиент игрока.

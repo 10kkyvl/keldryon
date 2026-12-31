@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Клиент TypeScript
 
+Для Keldryon `vX.Y.Z` проверь тег сервера и наличие `SHA256SUMS` в [выпуске GitHub](https://github.com/10kkyvl/keldryon/releases). Используй [пакеты SDK](https://10kkyvl.github.io/keldryon/ru/docs/packages/), `docs-ru.md` и `skills-ru.zip` одного выпуска. Если пакеты ещё не готовы, используй исходники того же коммита.
+
 Прочитай [руководство](https://10kkyvl.github.io/keldryon/ru/docs/sdk/) и sdk/index.ts в нужной версии проекта. Используй доверенный локальный адрес. Не помещай ключи в код, адрес или ответ.
 
 - Для комнат используй Node 26 и sdk/guest.ts. По образцу sdk/guest.mjs получай новый билет на соединение, дожидайся `hello` и входи в комнату до отправки. Закрывай соединение при выходе.

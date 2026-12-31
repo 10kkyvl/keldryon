@@ -1,5 +1,7 @@
 # Save your first player profile
 
+For your own game, [install an SDK from GitHub](packages.md). To run the examples, use the checkout.
+
 Create a disposable account, save level 1, read it back and sign out. Choose [Lua](lua.md), [TypeScript](sdk.md), [Go](go.md), [Rust](rust.md) or [Godot](godot.md). Each SDK uses the same local API. The HTTP tab also shows how to make requests without an SDK.
 
 ## Run one program

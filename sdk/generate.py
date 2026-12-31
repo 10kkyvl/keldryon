@@ -76,6 +76,7 @@ def outputs():
     # Resolve our local modules even when run with Python's isolated mode.
     for path in (
         SDK.parent / "tools/compat.py",
+        SDK.parent / "tools/pack_godot.py",
         *(
             SDK / f"{name}.py"
             for name in ("roles", "godot", "gen_go", "gen_lua", "gen_rust")
@@ -85,6 +86,7 @@ def outputs():
             raise SystemExit(f"Missing or unsafe SDK generator dependency: {path.name}")
     sys.path[:0] = [str(SDK), str(SDK.parent / "tools")]
     import compat
+    import pack_godot
     import godot
     import gen_go
     import gen_lua
@@ -109,9 +111,11 @@ def outputs():
     for op in sorted(operations):
         lines.append(f'  "{op}": "{scope(op)}",')
     lines.append("} as const;")
+    models = godot.generate(operations)
     return {
+        **pack_godot.outputs(models),
         TARGET: ("\n".join(lines) + "\n").encode(),
-        SDK / "operations.gd": godot.generate(operations),
+        SDK / "operations.gd": models,
         SDK / "go/operations.go": gen_go.generate(operations),
         SDK / "rust/src/operations.rs": gen_rust.generate(operations),
         SDK / "lua/keldryon/operations.lua": gen_lua.generate(operations),
@@ -132,7 +136,7 @@ if __name__ == "__main__":
             raise SystemExit("Unsafe SDK output path")
     if args.check:
         stale = [
-            str(path.relative_to(SDK))
+            str(path.relative_to(SDK.parent))
             for path, data in expected.items()
             if not path.exists() or path.read_bytes() != data
         ]

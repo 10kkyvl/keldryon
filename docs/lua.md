@@ -1,5 +1,7 @@
 # Connect a game with Lua 5.4
 
+For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
+
 Use the [Lua SDK](https://github.com/10kkyvl/keldryon/tree/main/sdk/lua) on desktop Lua 5.4. Copy `keldryon.lua` and the entire `keldryon/` directory together onto your Lua search path. The generated file contains LuaLS annotations for completion. The network calls block, so keep them off the render loop.
 
 ## Try a room

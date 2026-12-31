@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Godot integration
 
+For Keldryon `vX.Y.Z`, check the server tag and look for `SHA256SUMS` on [GitHub Releases](https://github.com/10kkyvl/keldryon/releases). Use [SDK packages](https://10kkyvl.github.io/keldryon/docs/packages/), `docs-en.md` and `skills-en.zip` from that release. If packages are pending, use source from the same commit.
+
 Find the matching checkout and read [Godot setup](https://10kkyvl.github.io/keldryon/docs/godot/), examples/godot/pair.gd and sdk/client.gd. Use the standard Godot 4.8 stable or 4.7.2 engine, Python 3.11+ and a local PostgreSQL 16 tool directory.
 
 1. Run `python3 sdk/generate.py --check`. Treat sdk/operations.gd as generated from api/*.json. Do not edit generated signatures independently.

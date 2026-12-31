@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # TypeScript clients
 
+For Keldryon `vX.Y.Z`, check the server tag and look for `SHA256SUMS` on [GitHub Releases](https://github.com/10kkyvl/keldryon/releases). Use [SDK packages](https://10kkyvl.github.io/keldryon/docs/packages/), `docs-en.md` and `skills-en.zip` from that release. If packages are pending, use source from the same commit.
+
 Use the matching Keldryon checkout. Read [the SDK guide](https://10kkyvl.github.io/keldryon/docs/sdk/) and sdk/index.ts. Keep requests on a trusted local origin. Never put a secret in code, URLs, logs or replies.
 
 - For rooms use Node 26 and sdk/guest.ts. Mirror sdk/guest.mjs. Obtain a fresh ticket for each upgrade, wait for hello, join before sending, and close the client in cleanup. A guest ticket cannot authorize an RPC.

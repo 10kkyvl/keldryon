@@ -11,6 +11,17 @@ const root = resolve('..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const list = (path) => readdirSync(resolve(root, path)).sort();
 export const version = read('Cargo.toml').match(/^version = "([^"]+)"/m)[1];
+// The Markdown in Git remains a template. All downloads and search use this build's version.
+export function releaseText(path) {
+  const source = read(path);
+  if (path.endsWith('packages.md')) {
+    return source
+      .replace(/ (?:In the source Markdown|Если читаете исходный Markdown).*$/gm, '')
+      .replaceAll('vX.Y.Z', 'v' + version)
+      .replaceAll('X.Y.Z-1.src.rock', version.replace('-', '.') + '-1.src.rock');
+  }
+  return source.replaceAll('vX.Y.Z', 'v' + version);
+}
 export const room = JSON.parse(read('fixtures/v1/room.json'));
 export const guides = (ru = false) =>
   menu(ru).flatMap(([section, items]) =>
@@ -37,7 +48,7 @@ export const skills = (ru = false) =>
       if (!/^keldryon-[a-z-]+$/.test(id)) throw Error('Unexpected skill directory');
       const file = `skills/${id}/SKILL.md`;
       const source = ru ? file.replace('SKILL.md', 'SKILL.ru.md') : file;
-      const raw = read(source);
+      const raw = releaseText(source);
       const match = raw.match(
         /^---\nname: ([a-z-]+)\ndescription: ([^:\n]+)\nlicense: Apache-2\.0\n---\n\n# (.+)\n/
       );
@@ -98,7 +109,7 @@ md.renderer.rules.fence = (tokens, i, opts, env) => {
   return `<div class="snippet"><div class="code-bar"><span>${md.utils.escapeHtml(info === 'sh' ? (env.ru ? 'Терминал' : 'Terminal') : info === 'text' ? (env.ru ? 'Текст' : 'Text') : info || '')}</span><button type="button" data-copy>${env.ru ? 'Копировать' : 'Copy'}</button></div><pre><code class="syntax">${highlight(content.trimEnd(), info)}</code></pre></div>`;
 };
 export function article(record, ru = false) {
-  const raw = read(record.file);
+  const raw = releaseText(record.file);
   const toc = [];
   const slugger = new GithubSlugger();
   const tokens = md.parse(raw, {});
@@ -134,7 +145,7 @@ export function article(record, ru = false) {
 export function searchIndex(ru = false) {
   return [
     ...guides(ru).flatMap((g) =>
-      read(g.file)
+      releaseText(g.file)
         .split(/^## /m)
         .map((part, i) => {
           const [title, ...body] = part.split('\n');

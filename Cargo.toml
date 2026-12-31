@@ -11,6 +11,7 @@ include = [
     "tools/*.py", "tools/scenarios/*.py", "tools/scenarios/*.cjs", "/README.md", "docs/*.md", "docs/ru/*.md", "/CONTRIBUTING.md", "/CHANGELOG.md",
     "api/*.json", "console/*.html", "console/*.css", "console/*.js", "sdk/*.ts", "sdk/*.md", "sdk/*.json", "sdk/*.mjs", "sdk/*.py",
     "sdk/examples/*.mts", "sdk/examples/*.gd", "sdk/tests/*.gd", "sdk/lua/**/*.lua",
+    "/addons/keldryon/*.gd", "/addons/keldryon/LICENSE",
     "sdk/go/**/*.go", "sdk/go/go.mod", "sdk/go/go.sum",
     "fixtures/compat/v1/*.json", "fixtures/compat/v1/*.ts", "sdk/*.gd", "sdk/*.mts",
     "examples/godot/*.gd", "examples/godot/*.tscn", "examples/godot/project.godot",

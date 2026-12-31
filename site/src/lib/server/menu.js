@@ -6,6 +6,7 @@ const sections = [
     [
       ['', 'Overview', 'Обзор'],
       ['install', 'Installation', 'Установка'],
+      ['packages', 'Install an SDK', 'Установка SDK'],
       ['clients', 'Save your first profile', 'Первое сохранение'],
       ['skills', 'Agent setup', 'Настройка ИИ']
     ]

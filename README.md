@@ -6,7 +6,7 @@ Keldryon is a Rust backend for multiplayer games. Run a WebSocket room or a real
 
 Version 0.4.0 adds [regional placement and worker draining](docs/cluster.md), [studio sign-in](docs/auth.md) and [dedicated game servers](docs/dispatch.md). Use synthetic data on one trusted machine. Keep the server off the public internet.
 
-Try the [same program in five languages](https://10kkyvl.github.io/keldryon/docs/clients/#example). All five SDKs use the RPC definitions in `api/*.json`. The code tabs show runnable programs from the checkout. The SDKs are distributed as source with this repository.
+Try the [same program in five languages](https://10kkyvl.github.io/keldryon/docs/clients/#example). All five SDKs use the RPC definitions in `api/*.json`. The code tabs show runnable programs from the checkout. [Install an SDK](docs/packages.md) from a matching [GitHub release](https://github.com/10kkyvl/keldryon/releases) once its `SHA256SUMS` file is available. Until then use the checkout examples.
 
 ## First room
 

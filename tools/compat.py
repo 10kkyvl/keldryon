@@ -142,6 +142,11 @@ def controls():
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         sources = [
+            "tools/pack_godot.py",
+            "LICENSE",
+            "sdk/client.gd",
+            "sdk/guest.gd",
+            "sdk/rotation.gd",
             "sdk/generate.py",
             "sdk/godot.py",
             "sdk/roles.py",
@@ -185,6 +190,11 @@ def controls():
         if drift.returncode != 1 or not all(name in drift.stderr for name in generated):
             raise SystemExit("New operation did not invalidate all five SDKs")
         subprocess.run(generate, cwd=work, timeout=10, check=True)
+        if (
+            b"example.inspect"
+            not in (work / "addons/keldryon/operations.gd").read_bytes()
+        ):
+            raise SystemExit("Missing new operation in the installable Godot add-on")
         for name in generated:
             if b"example.inspect" not in (work / "sdk" / name).read_bytes():
                 raise SystemExit(f"Missing new operation in {name}")

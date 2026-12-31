@@ -1,5 +1,7 @@
 # TypeScript clients for local RPC and guest rooms
 
+For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
+
 The [client](../sdk/index.ts) covers all persistent RPC operations. Use Node 26
 with its built-in TypeScript support and Fetch. No package installation, build or
 runtime dependencies are needed. Run from the repository root. Keep the server

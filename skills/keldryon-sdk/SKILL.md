@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Connect a game with an SDK
 
+For Keldryon `vX.Y.Z`, check the server tag and look for `SHA256SUMS` on [GitHub Releases](https://github.com/10kkyvl/keldryon/releases). Use [SDK packages](https://10kkyvl.github.io/keldryon/docs/packages/), `docs-en.md` and `skills-en.zip` from that release. If packages are pending, use source from the same commit.
+
 Find a Keldryon checkout. Read [the example guide](https://10kkyvl.github.io/keldryon/docs/clients/). Select the SDK matching the game. Use synthetic accounts and disposable databases. Keep tokens, tickets and player data out of code, command arguments and logs.
 
 1. Check `python3 -B sdk/generate.py --check` from the repository root. Read the operation in api/*.json and its role in sdk/roles.py. Use the source under sdk/lua, sdk/go, sdk/rust or sdk for TypeScript and Godot. Keep administrator and server clients out of player builds.

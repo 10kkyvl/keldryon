@@ -1,5 +1,7 @@
 # Keldryon documentation
 
+For your own game, [install an SDK from GitHub](packages.md). To run the examples, use the checkout.
+
 Start with [installation and your first room](install.md). Try the [three-client demo](install.md#build-and-play). It runs on loopback and shuts down after checking message delivery and room isolation. All guides assume a trusted local development machine and synthetic data.
 
 Use [the same save example](clients.md) in Lua, TypeScript, Go, Rust or Godot. Switch languages above the code on the website.

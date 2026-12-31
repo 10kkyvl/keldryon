@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Запуск комнаты
 
+Для Keldryon `vX.Y.Z` проверь тег сервера и наличие `SHA256SUMS` в [выпуске GitHub](https://github.com/10kkyvl/keldryon/releases). Используй [пакеты SDK](https://10kkyvl.github.io/keldryon/ru/docs/packages/), `docs-ru.md` и `skills-ru.zip` одного выпуска. Если пакеты ещё не готовы, используй исходники того же коммита.
+
 Найди каталог с Cargo.toml и src/demo.rs. Проверь Git и стабильный Rust с Cargo. Для новой копии используй [инструкцию по установке](https://10kkyvl.github.io/keldryon/ru/docs/install/). Работай только на локальной машине с вымышленными данными.
 
 1. Запусти `cargo run --locked -- demo`. Убедись, что подключились три гостя в двух комнатах. Второй получил сообщение первого, третий остался в другой комнате. После завершения должно остаться ноль задач и комнат.

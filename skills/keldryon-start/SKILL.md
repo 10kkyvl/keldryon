@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # First room
 
+For Keldryon `vX.Y.Z`, check the server tag and look for `SHA256SUMS` on [GitHub Releases](https://github.com/10kkyvl/keldryon/releases). Use [SDK packages](https://10kkyvl.github.io/keldryon/docs/packages/), `docs-en.md` and `skills-en.zip` from that release. If packages are pending, use source from the same commit.
+
 Find the repository root with Cargo.toml, src/demo.rs and docs/install.md. For a new checkout, follow [installation](https://10kkyvl.github.io/keldryon/docs/install/). Check Git, stable Rust and Cargo before building. Use only synthetic data on loopback.
 
 1. Run `cargo run --locked -- demo` from that root. Expect three guests, two rooms, A's hello delivered to B, C isolated and zero remaining tasks and rooms. Verify all of these in the output. This process stops by itself.

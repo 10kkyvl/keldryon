@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Выделенный сервер
 
+Для Keldryon `vX.Y.Z` проверь тег сервера и наличие `SHA256SUMS` в [выпуске GitHub](https://github.com/10kkyvl/keldryon/releases). Используй [пакеты SDK](https://10kkyvl.github.io/keldryon/ru/docs/packages/), `docs-ru.md` и `skills-ru.zip` одного выпуска. Если пакеты ещё не готовы, используй исходники того же коммита.
+
 Начни с [правил гонки](https://10kkyvl.github.io/keldryon/ru/docs/arena/). Проверяй отдельно автономный процесс и назначение матча через базу данных. Используй только изолированные локальные процессы и тестовых игроков.
 
 1. Выполни `cargo build --locked` и `python3 -B tools/arena.py`. Проверь два места WebSocket, одноразовые билеты и шаг симуляции. Для нагрузки используй `python3 -B tools/arena.py --isolation`.

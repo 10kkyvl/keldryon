@@ -1,5 +1,7 @@
 # Connect a game with Go
 
+For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
+
 Use Go 1.26 and the [module in this checkout](https://github.com/10kkyvl/keldryon/tree/main/sdk/go). For a separate game with a `go.mod` file alongside a sibling `keldryon` checkout, run the following in the game directory. Commit the replacement only if the team uses that layout.
 
 ```sh

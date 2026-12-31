@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Игра на Godot
 
+Для Keldryon `vX.Y.Z` проверь тег сервера и наличие `SHA256SUMS` в [выпуске GitHub](https://github.com/10kkyvl/keldryon/releases). Используй [пакеты SDK](https://10kkyvl.github.io/keldryon/ru/docs/packages/), `docs-ru.md` и `skills-ru.zip` одного выпуска. Если пакеты ещё не готовы, используй исходники того же коммита.
+
 Открой [руководство Godot](https://10kkyvl.github.io/keldryon/ru/docs/godot/), examples/godot/pair.gd и sdk/client.gd. Используй обычную стабильную сборку Godot 4.8 или 4.7.2, Python 3.11+ и утилиты PostgreSQL 16.
 
 1. Проверь `python3 sdk/generate.py --check`. Сигнатуры sdk/operations.gd генерируются из api/*.json. Не меняй их вручную.

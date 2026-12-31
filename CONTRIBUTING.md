@@ -10,7 +10,7 @@ Check the final diff against commands, configuration, contracts, errors, example
 
 ## Keep the guides current
 
-Update the [quickstart](README.md) and the relevant [guides](docs/README.md) alongside a change. Link each new guide from the index. Run `python3 tools/docs.py` to compare the advertised version, operation count, migrations, settings and local links with the checkout. Run changed examples in a clean clone. For RPC changes regenerate the clients with `python3 sdk/generate.py` and review both SDKs.
+Update the [quickstart](README.md) and the relevant [guides](docs/README.md) alongside a change. Link each new guide from the index. Run `python3 tools/docs.py` to compare the advertised version, operation count, migrations, settings and local links with the checkout. Run changed examples in a clean clone. For RPC changes regenerate the clients with `python3 sdk/generate.py` and review all five SDKs.
 
 ## Check the tests
 
@@ -113,9 +113,29 @@ python3 -B tools/examples.py --rotation --engine godot
 
 The first launcher run exercises four direct HTTP examples. The other runs check profile persistence, WebSocket exchange, one receipt per repeated save and recovery after interrupted credential storage. Use a path in place of `godot` if needed. To run one SDK, pass `lua`, `ts`, `go`, `rust` or `godot` after the mode. Without `--engine` a multi-client run omits Godot. All persistent runs check that no sessions remain.
 
-The five SDKs ship as source in this repository. Use the full checkout for client development. The Rust client has its own Cargo manifest and lockfile. Its crate is separate from the server package. Keep generated artifacts in Git. Run `python3 -B sdk/generate.py` after editing `api/*.json`. The generators share `sdk/roles.py`. The TypeScript factories build named methods from the generated scopes. Run `python3 -B sdk/generate.py --check` to detect stale output and `python3 -B tools/compat.py --test` to verify the installed contract.
+The five SDKs ship as source in this repository and as [GitHub release packages](docs/packages.md). Use the full checkout for client development. The Rust client has its own Cargo manifest and lockfile. Its crate is separate from the server package. Keep generated artifacts in Git. Run `python3 -B sdk/generate.py` after editing `api/*.json`. The generators share `sdk/roles.py`. The TypeScript factories build named methods from the generated scopes. Run `python3 -B sdk/generate.py --check` to detect stale output and `python3 -B tools/compat.py --test` to verify the installed contract.
 
 After installing the site dependencies run `(cd site && node test-calls.mjs)` and `python3 -B site/check-sdk.py --engine godot` from the root. The first compares direct HTTP call arguments. The second runs the generated SDK fragments against a local recorder, verifies the path, body and role, and checks that each SDK recognizes the synthetic 400 response. Only the live scenarios above check game state.
+
+## Release SDKs on GitHub
+
+Use the same version in both Cargo manifests and lockfiles, the README and the changelog. Tags are `vMAJOR.MINOR.PATCH`, optionally followed by `-alpha.N`, `-beta.N` or `-rc.N`. Use the matching Cargo version including any prerelease suffix. The current Go import path supports major versions 0 and 1. Regenerate with `python3 -B sdk/generate.py` after changing RPCs, the Godot client scripts or the license. This also updates the installable `addons/keldryon` folder.
+
+Rehearse in a full checkout with the five client toolchains above, LuaRocks, Lua 5.4 development headers, unzip and Git. Install the site dependencies once as described below. Choose a new output directory. If Godot is outside PATH, append `--engine PATH`.
+
+```sh
+cargo build --locked
+python3 -B tools/test_sdk_release.py
+python3 -B tools/sdk_release.py --out target/sdk-candidate
+```
+
+The first Python command simulates GitHub responses and lost acknowledgements. The second checks generation, builds the five packages, installs them in disposable projects and renders the guides and skills. Go and Rust install from temporary Git tags. Tests use a real local server for the guest examples. No release or tag is created on GitHub. In the output, check the files against `SHA256SUMS` and inspect package contents before distribution.
+
+For an authorized release, choose a checked commit on `main` in the upstream repository and publish its matching GitHub Release through the GitHub UI or CLI. A tag push or draft alone does not publish SDKs. The [published event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release) also covers prereleases. If a future workflow creates the release with its own [GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token), call the publishing steps explicitly. Attaching assets after publication requires mutable releases.
+
+The [workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/check.yml) builds with read access. Only the release job can write repository contents. After server, SDK and site checks pass it uploads nine files, creates `sdk/go/vX.Y.Z` at the release commit, verifies remote digests and adds `SHA256SUMS` last. The versioned Markdown and both skill archives stay attached to their release even when Pages advances. No external registry account or token is required.
+
+If interrupted, rerun the failed job within the seven-day artifact retention window or rerun the whole workflow to rebuild. Matching files are skipped. A changed digest, missing file in a completed set or conflicting tag stops the job. Inspect the release before proceeding. Never move an existing tag or replace published assets. For corrections, issue a new version. Verify the [installation steps](docs/packages.md) from GitHub after publication.
 
 ## Documentation site
 
@@ -134,6 +154,6 @@ Open the printed local address under `/keldryon/`. Restart preview after rebuild
 - Edit [guide sources](docs/README.md) and add a corresponding guide in `docs/ru/`. Update both indexes and `site/src/lib/server/menu.js`. Keep heading links stable. For each operation in `api/*.json` update both summaries in `site/src/lib/server/descriptions.js` and check argument examples in `calls.js`. The site reads runnable programs from `sdk/examples/`, each SDK's examples folder and `examples/http/`. The reference uses the same schema and generated naming functions through `site/sdk.py`. Shiki reads the language tags in Markdown and highlights at build time. Add a language tag to each code fence. Keep literal output tagged `text`. Dependabot checks the single Shiki dependency monthly and sends updates through the regular site build and browser tests.
 - The interactive room walkthrough uses selected messages from [the v1 fixture](fixtures/v1/room.json). Keep its senders, recipients and example steps aligned with the [room protocol](docs/protocol.md). The walkthrough runs in the browser without opening a socket.
 - Edit [public skills](docs/skills.md) under `skills/keldryon-*/SKILL.md` and `SKILL.ru.md`. Keep the folder and frontmatter names identical, the description specific and the instructions safe with synthetic data. Add the guide link and check the download. Each build includes the Markdown, a ZIP with the license, and text indexes for assistants.
-- Commit sources and the npm lockfile. The [workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/check.yml) checks pull requests and pushes. Only the current main revision in the upstream repository can publish `site/build` to GitHub Pages after both CI jobs pass. A failed check leaves the existing site in place. To roll back a published change, revert the affected source commit and pass the same checks. After deployment run `node smoke.mjs --published` from `site/`.
+- Commit sources and the npm lockfile. The [workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/check.yml) checks pull requests and pushes. The [Pages workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/pages.yml) runs on the default branch and consumes the tested artifact from that specific successful run. Only the current main revision in the upstream repository can publish `site/build` to GitHub Pages after both CI jobs pass. A published release at that revision also refreshes Pages after its SDK upload. Older releases keep their own guides without rolling back the site. A failed check leaves the existing site in place. To roll back a published change, revert the affected source commit and pass the same checks. After deployment run `node smoke.mjs --published` from `site/`.
 
 Website assets include locally served fonts and icons. Their notices ship with the generated site. Keep the site free of credentials, telemetry and real player data.

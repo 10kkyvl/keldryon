@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 import sys
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo
 
 folder = Path("generated")
 if sys.argv[1] == "ru":
@@ -15,7 +15,11 @@ if not files or not all(
     re.fullmatch(r"skills/keldryon-[a-z-]+/SKILL.md", f) for f in files
 ):
     raise ValueError("Unexpected public skill path")
-with ZipFile(folder / "skills.zip", "w", compression=ZIP_DEFLATED) as bundle:
-    bundle.write("../LICENSE", "LICENSE")
-    for path in files:
-        bundle.write(folder / path, path.removeprefix("skills/"))
+# A retry on a different runner must match the uploaded asset byte for byte.
+with ZipFile(folder / "skills.zip", "w") as bundle:
+    for path in ["LICENSE", *sorted(files)]:
+        source = Path("../LICENSE") if path == "LICENSE" else folder / path
+        info = ZipInfo(path.removeprefix("skills/"))
+        info.create_system = 3
+        info.external_attr = 0o100644 << 16
+        bundle.writestr(info, source.read_bytes())

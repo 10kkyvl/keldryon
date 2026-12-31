@@ -1,5 +1,7 @@
 # AI skills for Keldryon
 
+Use `skills-en.zip` from the [same release](packages.md) as your server. Replace installed copies explicitly.
+
 Each skill is a small Markdown playbook for a coding agent working with your local checkout. Review it before installation. It contains no executable installer and grants no access to servers or accounts.
 
 ## Choose a skill

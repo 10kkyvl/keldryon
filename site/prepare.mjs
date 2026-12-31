@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { guides, skills, methods, version, link } from './src/lib/server/content.js';
+import { guides, skills, methods, version, link, releaseText } from './src/lib/server/content.js';
 import { origin, base, repo, root } from './src/lib/paths.js';
 import { landscape } from './valley.mjs';
 
@@ -89,7 +89,7 @@ for (const ru of [false, true]) {
   write(prefix + 'llms.txt', lines.join('\n\n') + '\n');
   for (const g of entries) {
     lines.push(
-      read('../' + g.file).replace(
+      releaseText(g.file).replace(
         /\]\(([^)\s]+)\)/g,
         (_, href) => '](' + new URL(link(g.file, href, ru), origin + g.url).href + ')'
       )

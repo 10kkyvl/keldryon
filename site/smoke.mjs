@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
 import { base, origin } from './src/lib/paths.js';
-import { methods, room, skills } from './src/lib/server/content.js';
+import { methods, room, skills, version } from './src/lib/server/content.js';
 
 const live = process.argv.includes('--published');
 const server = live ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } });
@@ -125,6 +125,24 @@ try {
   assert((await copied()).startsWith('Use keldryon-start to run'));
   await button('Copy skill').first().click();
   assert.equal(await copied(), skills()[0].raw);
+  async function packages(ru) {
+    await open(ru ? '/ru/docs/packages/' : '/docs/packages/');
+    const commands = await page.locator('article .snippet pre code').allTextContents();
+    const url = 'https://github.com/10kkyvl/keldryon';
+    const download = url + '/releases/download/v' + version + '/';
+    assert(commands.includes('npm install ' + download + 'keldryon-sdk.tgz'));
+    assert(commands.includes('go get github.com/10kkyvl/keldryon/sdk/go@v' + version));
+    assert(commands.includes('cargo add keldryon-sdk --git ' + url + '.git --tag v' + version));
+    assert(commands.includes('luarocks --lua-version=5.4 install ' + download +
+      'keldryon-' + version.replace('-', '.') + '-1.src.rock'));
+    const addon = JSON.parse(commands.find((s) => s.startsWith('{'))).addons.keldryon;
+    assert.deepEqual(addon, { url: url + '.git', checkout: 'v' + version, subfolder: 'addons/keldryon' });
+    assert(commands.includes('godotenv addons install'));
+    assert(!(await page.locator('article').innerText()).includes('X.Y.Z'));
+    await page.locator('article .snippet button[data-copy]').first().click();
+    assert.equal(await copied(), commands[0]);
+  }
+  await packages(false);
   await page.setViewportSize({ width: 375, height: 810 });
   await open('/');
   await button('Blocked').click();
@@ -210,6 +228,7 @@ try {
   await lang('ru', '/ru/');
   await button('Отказ').click();
   assert((await trace.innerText()).includes('not_member'));
+  await packages(true);
   await open('/ru/skills/');
   await button('Скопировать навык').first().click();
   assert.equal(await copied(), skills(true)[0].raw);

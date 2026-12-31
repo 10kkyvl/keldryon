@@ -1,5 +1,7 @@
 # Two local Godot players
 
+For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
+
 Use Godot 4.8 stable or 4.7.2 (standard edition), Python 3.11+ and the
 [PostgreSQL 16 tools](../CONTRIBUTING.md). From the repository root run
 

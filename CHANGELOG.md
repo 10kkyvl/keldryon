@@ -2,6 +2,7 @@
 
 ## 0.4.0 · Local preview
 
+- [Install the five SDKs](docs/packages.md) from a matching GitHub release. Each release includes installation checks, a Go module tag, EN/RU guides, AI skills and SHA-256 checksums. Existing source imports keep working.
 - Added SDKs for [Lua](docs/lua.md), [Go](docs/go.md) and [Rust](docs/rust.md). All five clients share one generator and role map. TypeScript now offers named methods alongside `call`. Godot adds guest sockets and recoverable secret rotation. [Examples](docs/clients.md) include rooms, saves, explicit replay and interrupted credential updates. The site highlights code at build time. Existing RPC names and stored data are unchanged.
 - Added Russian documentation, localized search and skill downloads. [Run a profile example](docs/clients.md) or switch between Lua, TypeScript, Go and Rust in the API reference. The two-player scene now accepts Godot 4.8 stable and 4.7.2.
 - Adopted the [Apache License 2.0](LICENSE) for Keldryon. Added the [documentation site](https://10kkyvl.github.io/keldryon/), searchable RPC reference, [setup guide](docs/install.md) and [AI skills](docs/skills.md). The site starts in dark mode and remembers your theme choice locally. Step through a [room example](https://10kkyvl.github.io/keldryon/#room-title) to see which clients receive a message.

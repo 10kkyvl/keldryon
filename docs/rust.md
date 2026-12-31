@@ -1,5 +1,7 @@
 # Connect a game with Rust
 
+For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
+
 The [SDK crate](https://github.com/10kkyvl/keldryon/tree/main/sdk/rust) uses Rust 2024. Use it on a worker thread because its calls block. For a game beside a `keldryon` checkout, run this from your game's Cargo package.
 
 ```sh

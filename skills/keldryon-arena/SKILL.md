@@ -6,6 +6,8 @@ license: Apache-2.0
 
 # Dedicated game servers
 
+For Keldryon `vX.Y.Z`, check the server tag and look for `SHA256SUMS` on [GitHub Releases](https://github.com/10kkyvl/keldryon/releases). Use [SDK packages](https://10kkyvl.github.io/keldryon/docs/packages/), `docs-en.md` and `skills-en.zip` from that release. If packages are pending, use source from the same commit.
+
 Start in the matching checkout with [the race guide](https://10kkyvl.github.io/keldryon/docs/arena/). Separate the standalone simulation from the database-backed dispatcher. Use only isolated local processes with synthetic players.
 
 1. Run `cargo build --locked` and `python3 -B tools/arena.py`. Check two real WebSocket seats, one-use tickets and the fixed clock. Use `python3 -B tools/arena.py --isolation` for bounded resource checks.
