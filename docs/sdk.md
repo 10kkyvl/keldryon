@@ -165,9 +165,8 @@ Exceptions omit raw responses and underlying network error details.
 ## Regenerate and verify
 
 The [generator](../sdk/generate.py) reads all JSON files in `api/` and writes
-[operations.ts](../sdk/operations.ts) in deterministic order. It also writes the [Godot models and RPCs](../sdk/operations.gd).
-Both clients validate the same definitions. The [v1 compatibility gate](compatibility.md)
-runs before either file is written. After a contract change run
+[operations.ts](../sdk/operations.ts) in deterministic order. It also generates the [Godot models and RPCs](../sdk/operations.gd), [Unity player methods](unity.md) and the Go, Rust and Lua clients.
+The [v1 compatibility gate](compatibility.md) runs before any file is written. After a contract change run
 `python3 -B sdk/generate.py`. Review client scopes and the server error code list
 when adding public routes or new errors.
 
@@ -245,25 +244,4 @@ Import `openArena` from `@keldryon/sdk/arena` or `./sdk/arena.ts`. After [dispat
 
 On the [resumable API](arena.md), open or resume with `await openActiveArena(port, token, match_id)`. When `state.ready`, use `arena.send(true, state.accepted[state.seat] + 1)`. Both open functions accept an optional last `AbortSignal`. Calling `arena.close()` cancels a pending read with `cancelled`. A broken connection gives `transport`. An expired ticket window gives `ticket_expired` at the RPC. A standalone socket cannot resume.
 
-## Try the optional Unity client
-
-Use a source checkout. The experimental `sdk/unity` package generates public and player RPCs for one local server from `api/*.json`. It is separate from the five release SDKs. Use only disposable accounts. The C# client accepts an IPv4 loopback port and keeps the access token in memory.
-
-### Run the C# checks
-
-From the repository root, use Python 3.11+, .NET SDK 10 with its bundled Newtonsoft.Json, [PostgreSQL 16 tools](clients.md) and Godot 4.8. Set `GODOT_BIN` to the Godot executable.
-
-```sh
-cargo build --locked
-python3 -B tools/unity.py --engine "$GODOT_BIN"
-```
-
-Expect `.NET + Godot OK`. Both players read version 6 and the second player's win. The script verifies one reward in PostgreSQL. In a separate game it cancels a C# call after the server commits a move, then checks one RPC and one version change. The temporary database is removed on exit. Use `python3 -B tools/unity.py --types` for offline C# fixtures and a simulated delayed response alone. Neither command runs the Unity Editor.
-
-### Play in Unity
-
-1. Target Unity 2022.3 LTS on desktop. In Package Manager choose **Add package from disk** and select `sdk/unity/package.json`. The package requires `com.unity.nuget.newtonsoft-json` 3.2.1. Import its **Sparks** sample. Add `SparksScene` to an active object in an empty scene and keep port 8031 free.
-2. After building the server, run `python3 -B tools/unity.py --scene --engine "$GODOT_BIN"`. When the terminal says `Godot queued`, enter Play mode within 60 seconds. Look for `Sparks v6 won` in Unity and a successful database check in the terminal. For a player build, save the scene, include it in the desktop build and launch it on the same machine at that prompt. Restart the drill for each attempt.
-3. To check cancellation, repeat the drill and unload the scene while an RPC is pending. The object must receive no late update or exception. Stopping early interrupts the game, so the peer will time out. The scene captures `destroyCancellationToken` before the first await and checks cancellation before changing the object. A cancelled write can still commit. On return, read `match.get` using the saved match ID before deciding on another move.
-
-When updating, use the package and server from the same checkout and reimport the sample. For schema changes run `python3 -B sdk/generate_unity.py`, then `python3 -B sdk/generate_unity.py --check` and repeat both checks. Edit the generator instead of `Runtime/Operations.cs`.
+For C#, see [installing the Unity SDK and playing against Godot](unity.md).

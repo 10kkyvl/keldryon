@@ -1,5 +1,7 @@
 # Keldryon documentation
 
+For C#, see [installing the Unity SDK and playing against Godot](unity.md).
+
 For your own game, [install an SDK from GitHub](packages.md). To run the examples, use the checkout.
 
 Start with [installation and your first room](install.md). Try the [three-client demo](install.md#build-and-play). It runs on loopback and shuts down after checking message delivery and room isolation. Use synthetic data. Remote tests require an isolated network and explicitly authorized hosts.
@@ -21,7 +23,7 @@ Use [the same save example](clients.md) in Lua, TypeScript, Go, Rust or Godot. S
 
 Give a coding assistant a focused [Keldryon skill](skills.md) for setup, SDK integration or game servers.
 
-- Choose a client for [Lua](lua.md), [Go](go.md), [Rust](rust.md), [TypeScript](sdk.md) or [Godot](godot.md).
+- Choose a client for [Lua](lua.md), [Go](go.md), [Rust](rust.md), [TypeScript](sdk.md), [Godot](godot.md) or [Unity](unity.md).
 - Connect [friends and groups](social.md) and handle [notification delivery](notifications.md).
 - Check [v1 compatibility](compatibility.md) before changing a message or regenerating the SDKs.
 - Use the [developer console](console.md) to inspect a game and manage staff access.

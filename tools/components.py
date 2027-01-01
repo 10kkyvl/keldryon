@@ -1,4 +1,4 @@
-"""Account for the contents of a local server, container and five SDK packages."""
+"""Account for the contents of a local server, container and six SDK packages."""
 
 import argparse
 import hashlib
@@ -20,6 +20,7 @@ import pack_godot
 import pack_lua
 import pack_modules
 import pack_typescript
+import pack_unity
 from privacy import ROOT, scan
 import sdk_release
 
@@ -193,6 +194,7 @@ def sdk_files(out, tag):
         pack_typescript.build(stage, tag[1:])
         pack_lua.build(stage, tag[1:])
         pack_godot.build(stage, tag[1:])
+        pack_unity.build(stage, tag[1:])
         for lang in pack_modules.FILES:
             pack_modules.build(stage, lang)
         for file in stage.iterdir():
@@ -395,10 +397,14 @@ def build(sdk, image):
         "dependencies": {
             **dependencies,
             "go_sdk": go(),
+            "unity_external": json.loads(
+                (pack_unity.SOURCE / "package.json").read_bytes()
+            )["dependencies"],
         },
         "environment": {
             "tested_lua_dependencies": lua(),
             "rust": run("rustc", "--version").decode().strip(),
+            "dotnet": run("dotnet", "--version").decode().strip(),
             "go": run("go", "version").decode().strip(),
             "node": run("node", "--version").decode().strip(),
             "typescript": run("tsc", "--version").decode().strip(),

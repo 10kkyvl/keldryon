@@ -15,6 +15,7 @@ import pack_godot
 import pack_lua
 import pack_modules
 import pack_typescript
+import pack_unity
 from privacy import ROOT, scan
 
 REPO = "10kkyvl/keldryon"
@@ -48,6 +49,7 @@ def names(tag: str) -> list[str]:
         "keldryon-godot.zip",
         "keldryon-go.zip",
         "keldryon-rust.zip",
+        pack_unity.NAME,
         "docs-en.md",
         "docs-ru.md",
         "skills-en.zip",
@@ -92,7 +94,15 @@ def guides(out: Path, tag: str) -> None:
                     scan(path, data)
                 ):
                     raise ValueError(f"Skill mismatch in {path}")
-            sdk = bundle.read("keldryon-sdk/SKILL.md").decode()
+            for skill_id in ("keldryon-sdk", "keldryon-unity"):
+                content = bundle.read(skill_id + "/SKILL.md").decode()
+                if any(
+                    s not in content
+                    for s in (tag, pack_unity.NAME, "dev.keldryon.client", CHECKSUMS)
+                ):
+                    raise ValueError(
+                        f"Incomplete Unity instructions in {locale}/{skill_id}"
+                    )
         for phrase in [
             tag,
             "keldryon-sdk.tgz",
@@ -100,9 +110,11 @@ def guides(out: Path, tag: str) -> None:
             "sdk/go@" + tag,
             "--tag " + tag,
             pack_lua.filename(tag[1:]),
+            pack_unity.NAME,
+            "dev.keldryon.client",
             CHECKSUMS,
         ]:
-            if phrase not in doc or "vX.Y.Z" in doc or tag not in sdk:
+            if phrase not in doc or "vX.Y.Z" in doc:
                 raise ValueError(f"Missing installation details for {locale}: {phrase}")
         shutil.copyfile(folder / "skills.zip", out / f"skills-{locale}.zip")
         (out / f"docs-{locale}.md").write_text(doc)
@@ -113,6 +125,11 @@ def build(out: Path, tag: str, engine: str, *, edge=False) -> None:
         raise ValueError("Release tag must be " + project_tag())
     if out.exists() or out.is_symlink():
         raise ValueError("Use a new release directory")
+    subprocess.run(
+        [sys.executable, "-B", ROOT / "sdk/generate.py", "--check"],
+        check=True,
+        timeout=60,
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp) / "release"
@@ -121,11 +138,13 @@ def build(out: Path, tag: str, engine: str, *, edge=False) -> None:
         ts = pack_typescript.build(stage, tag[1:])
         lua = pack_lua.build(stage, tag[1:])
         addon = pack_godot.build(stage, tag[1:])
+        unity = pack_unity.build(stage, tag[1:])
         for lang in pack_modules.FILES:
             pack_modules.build(stage, lang)
         if sorted(f.name for f in stage.iterdir()) != sorted(names(tag)):
             raise ValueError("Unexpected SDK assets")
         expected = checksums(stage, tag)
+        pack_unity.test(unity, tag[1:], engine)
         pack_typescript.test(ts, edge=edge)
         pack_lua.test(lua, edge=edge)
         pack_godot.test(addon, engine, edge=edge)
@@ -134,7 +153,7 @@ def build(out: Path, tag: str, engine: str, *, edge=False) -> None:
             raise ValueError("An installation modified a release file")
         (stage / CHECKSUMS).write_bytes(expected)
         stage.rename(out)
-    print(f"Ready locally: {tag}, five SDKs, EN/RU guides and skills, {CHECKSUMS}")
+    print(f"Ready locally: {tag}, six SDKs, EN/RU guides and skills, {CHECKSUMS}")
 
 
 if __name__ == "__main__":
@@ -145,7 +164,7 @@ if __name__ == "__main__":
     cli.add_argument(
         "--edge",
         action="store_true",
-        help="also run installed clients via a Docker TLS proxy",
+        help="also run the five network clients via a Docker TLS proxy",
     )
     args = cli.parse_args()
     if not __debug__:

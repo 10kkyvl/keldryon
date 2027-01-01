@@ -91,7 +91,7 @@ Select a compatible database or restore the matching pre-upgrade snapshot before
 
 ## Inspect the candidate contents
 
-After building the [five local SDK packages](../CONTRIBUTING.md#release-sdks-on-github), keep the checkout unchanged. Use the same tools, the Ubuntu 24.04 Lua packages used in CI and a local Docker daemon. The Debian base must be present in the local image store. Replace the SDK directory with your staging directory.
+After building the [six local SDK packages](../CONTRIBUTING.md#release-sdks-on-github), keep the checkout unchanged. Use the same tools, the Ubuntu 24.04 Lua packages used in CI and a local Docker daemon. The Debian base must be present in the local image store. Replace the SDK directory with your staging directory.
 
 ```sh
 docker pull debian:bookworm-slim
@@ -99,7 +99,9 @@ docker build -t keldryon:inventory .
 python3 -B tools/components.py --sdk /tmp/sdk-assets --image keldryon:inventory --out /tmp/components.json --test
 ```
 
-Choose a fresh report path. The JSON records file hashes for the server crate, five SDKs, guides and skills. It records the local image ID, its base and the flattened filesystem, including Debian package versions and notice paths. Temporary containers are created and removed without starting them. Build the image from this checkout immediately before inspecting it. The inventory cannot establish binary provenance.
+Choose a fresh report path. The JSON records file hashes for the server crate, six SDKs, guides and skills. It records the local image ID, its base and the flattened filesystem, including Debian package versions and notice paths. Temporary containers are created and removed without starting them. Build the image from this checkout immediately before inspecting it. The inventory cannot establish binary provenance.
+
+The `unity_external` entry records the JSON dependency that Package Manager resolves. Its binaries are outside the archive. The `environment` section includes the .NET SDK version used to check the client.
 
 Compare `dependencies` between reports for the server, Rust SDK and Rust HTTP example Cargo locks, the Go module and the optional Keycloak example’s npm lock, then compare `assets` and `server_archive`. Cargo metadata includes target-specific dependencies. These are resolved packages, not a list of linked symbols. Tool versions and Lua dependencies used by the local test appear separately under `environment`. The optional Unity source package is outside this release.
 

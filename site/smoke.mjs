@@ -141,6 +141,13 @@ try {
     assert(!(await page.locator('article').innerText()).includes('X.Y.Z'));
     await page.locator('article .snippet button[data-copy]').first().click();
     assert.equal(await copied(), commands[0]);
+    const unity = (ru ? '/ru' : '') + '/docs/unity/';
+    assert((await page.locator('article').innerText()).includes('keldryon-unity.tgz'));
+    await page.locator('article a[href$="/docs/unity/"]').first().click();
+    await page.waitForURL(host + base + unity);
+    const guide = await page.locator('article').innerText();
+    for (const text of ['dev.keldryon.client', 'keldryon-unity.tgz', 'Sparks v6 won',
+        ru ? 'Установка пакета' : 'Install the package']) assert(guide.includes(text));
   }
   await packages(false);
   await page.setViewportSize({ width: 375, height: 810 });
@@ -327,7 +334,7 @@ try {
   assert((await sample.innerText()).includes('package main'));
   assert.deepEqual(errors, []);
   console.log(
-    'Chrome EN/RU, five SDKs, four HTTP clients, highlighted source and clipboard parity, desktop and mobile routes, animation, room example, search, copy, API and downloads OK'
+    'Chrome EN/RU, Unity install guide, five SDK examples, four HTTP clients, highlighted source and clipboard parity, desktop and mobile routes, animation, room example, search, copy, API and downloads OK'
   );
 } finally {
   await browser.close();

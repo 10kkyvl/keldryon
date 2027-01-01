@@ -122,7 +122,7 @@ def main():
         check=True,
         timeout=15,
     )
-    print("Generation checked for all five SDKs", flush=True)
+    print("Generation checked for all six SDKs", flush=True)
     engine = shutil.which(args.engine)
     if not engine:
         reason = "SKIPPED Godot scene: engine unavailable"

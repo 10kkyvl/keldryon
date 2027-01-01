@@ -21,6 +21,7 @@ const sections = [
       ['go', 'Go', 'Go'],
       ['rust', 'Rust', 'Rust'],
       ['godot', 'Godot', 'Godot'],
+      ['unity', 'Unity', 'Unity'],
       ['compatibility', 'Client compatibility', 'Совместимость']
     ]
   ],

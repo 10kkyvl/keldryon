@@ -79,7 +79,14 @@ def outputs():
         SDK.parent / "tools/pack_godot.py",
         *(
             SDK / f"{name}.py"
-            for name in ("roles", "godot", "gen_go", "gen_lua", "gen_rust")
+            for name in (
+                "roles",
+                "godot",
+                "gen_go",
+                "gen_lua",
+                "gen_rust",
+                "generate_unity",
+            )
         ),
     ):
         if path.resolve() != path or not path.is_file():
@@ -91,6 +98,7 @@ def outputs():
     import gen_go
     import gen_lua
     import gen_rust
+    import generate_unity
     from roles import scope
 
     operations = {
@@ -114,6 +122,7 @@ def outputs():
     models = godot.generate(operations)
     return {
         **pack_godot.outputs(models),
+        generate_unity.TARGET: generate_unity.generate(operations),
         TARGET: ("\n".join(lines) + "\n").encode(),
         SDK / "operations.gd": models,
         SDK / "go/operations.go": gen_go.generate(operations),

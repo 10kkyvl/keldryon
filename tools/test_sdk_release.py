@@ -1,10 +1,13 @@
 """Exercise the GitHub publish sequence without a token or any network calls."""
 
 from hashlib import sha256
+import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 
+import pack_unity
 from publish_sdk import publish
 from sdk_release import CHECKSUMS, checksums, names, project_tag
 
@@ -74,7 +77,12 @@ class ReleaseTest(unittest.TestCase):
 
     def test_lost_response_and_complete_replay(self):
         expected = [*names(TAG), "tag", CHECKSUMS]
-        for stop in [2, len(expected) - 1, len(expected)]:
+        for stop in [
+            2,
+            expected.index("keldryon-unity.tgz") + 1,
+            len(expected) - 1,
+            len(expected),
+        ]:
             self.api = Repository(TAG, COMMIT)
 
             def interrupted(*args, **kwargs):
@@ -89,6 +97,35 @@ class ReleaseTest(unittest.TestCase):
             self.ship()
             self.ship()
             self.assertEqual(self.api.writes, expected)
+
+    def test_missing_unity_package_blocks_all_writes(self):
+        (self.out / "keldryon-unity.tgz").unlink()
+        with self.assertRaises(ValueError):
+            self.ship()
+        self.assertEqual(self.api.writes, [])
+
+    def test_unity_release_contents(self):
+        version = "1.2.3-rc.1"
+        for folder in ("a", "b"):
+            (self.out / folder).mkdir()
+            archive = pack_unity.build(self.out / folder, version)
+        self.assertEqual(
+            archive.read_bytes(), (self.out / "a" / pack_unity.NAME).read_bytes()
+        )
+        installed = pack_unity.install(archive, version, self.out / "project")
+        manifest = json.loads((installed / "package.json").read_bytes())
+        self.assertEqual(manifest["version"], version)
+        self.assertEqual(manifest["name"], "dev.keldryon.client")
+        self.assertTrue((installed / "Runtime/Operations.cs").is_file())
+        self.assertTrue((installed / "Samples~/Sparks/SparksScene.cs").is_file())
+        self.assertFalse((installed / "Tests~").exists())
+        self.assertFalse(list(installed.rglob("*.dll")))
+        with self.assertRaisesRegex(ValueError, "Unity archive"):
+            pack_unity.install(archive, "1.2.3", self.out / "other")
+        with tarfile.open(archive, "w:gz") as bundle:
+            bundle.addfile(tarfile.TarInfo("package/extra"))
+        with self.assertRaisesRegex(ValueError, "archive members"):
+            pack_unity.install(archive, version, self.out / "other")
 
     def test_preflight_conflicts_have_no_writes(self):
         for key in (

@@ -7,6 +7,7 @@ import re
 import tarfile
 from zipfile import ZipFile
 
+import pack_unity
 from privacy import ROOT, scan
 
 NOTICES = "THIRD_PARTY_LICENSES.txt"
@@ -164,10 +165,17 @@ def assets(out, inventory, tag):
     for name, asset in inventory.items():
         if not name.endswith((".zip", ".tgz", ".rock")):
             continue
-        licenses = [v for k, v in asset["files"].items() if Path(k).name == "LICENSE"]
+        filename = "LICENSE.md" if name == pack_unity.NAME else "LICENSE"
+        licenses = [v for k, v in asset["files"].items() if Path(k).name == filename]
         if licenses != [APACHE]:
             raise ValueError("Release archive needs its Apache-2.0 license")
-        if name.endswith(".tgz"):
+        if name == pack_unity.NAME:
+            with tarfile.open(out / name) as archive:
+                package = json.load(archive.extractfile("package/package.json"))
+                expected = json.loads((pack_unity.SOURCE / "package.json").read_bytes())
+                if package != {**expected, "version": tag[1:]}:
+                    raise ValueError("Unity package manifest mismatch")
+        elif name.endswith(".tgz"):
             with tarfile.open(out / name) as archive:
                 package = json.load(archive.extractfile("package/package.json"))
                 package.pop("version")

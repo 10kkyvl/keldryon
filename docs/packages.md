@@ -2,7 +2,7 @@
 
 Choose the [Keldryon release](https://github.com/10kkyvl/keldryon/releases) matching your server. This guide targets `vX.Y.Z`. In the source Markdown, substitute your tag for `vX.Y.Z` and use the exact Lua filename from the release.
 
-**Check for `SHA256SUMS` first.** It appears after all five packages pass installation checks. If the tag or this file is missing, use the [checkout examples](clients.md) until the release is ready. Run just the section for your game. None of the packages starts a server. Use a trusted local server with synthetic data.
+**Check for `SHA256SUMS` first.** It appears after all packages in that release pass installation checks. If the tag or this file is missing, use the [checkout examples](clients.md) until the release is ready. Run just the section for your game. None of the packages starts a server. Use a trusted local server with synthetic data.
 
 ## TypeScript
 
@@ -76,6 +76,10 @@ const Client = preload("res://addons/keldryon/operations.gd")
 ```
 
 Start with [two local players](godot.md). The add-on needs no editor plugin.
+
+## Unity
+
+For local C# RPCs, install `keldryon-unity.tgz` through Unity Package Manager. The `v0.4.0` release provides Unity only in source form. The [Unity guide](unity.md) covers both installation paths and the match against Godot.
 
 ## Verify or roll back
 

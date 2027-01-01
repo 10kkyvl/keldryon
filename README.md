@@ -2,11 +2,11 @@
 
 Keldryon is a Rust backend for multiplayer games. Run a WebSocket room or a real-time race on your machine. Add PostgreSQL for sign-in, matchmaking, saves, social features and server-checked rewards.
 
-**[0.4.0 Alpha](https://github.com/10kkyvl/keldryon/releases/tag/v0.4.0)** · [Website](https://10kkyvl.github.io/keldryon/) · [Русский](https://10kkyvl.github.io/keldryon/ru/) · [Install](docs/install.md) · [SDKs and examples](docs/clients.md) · [Documentation](docs/README.md) · [API](https://10kkyvl.github.io/keldryon/api/) · [AI skills](docs/skills.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Changelog](CHANGELOG.md)
+**[0.4.0 Alpha](https://github.com/10kkyvl/keldryon/releases/tag/v0.4.0)** · [Website](https://10kkyvl.github.io/keldryon/) · [Русский](https://10kkyvl.github.io/keldryon/ru/) · [Install](docs/install.md) · [SDKs and examples](docs/clients.md) · [Documentation](docs/README.md) · [API](https://10kkyvl.github.io/keldryon/api/) · [AI skills](docs/skills.md) · [TypeScript](docs/sdk.md) · [Godot](docs/godot.md) · [Unity](docs/unity.md) · [Changelog](CHANGELOG.md)
 
 Version 0.4.0 adds [regional placement and worker draining](docs/cluster.md), [studio sign-in](docs/auth.md) and [dedicated game servers](docs/dispatch.md). Use synthetic data on trusted machines. Put a [studio HTTPS and WSS gateway](docs/gateway.md) in front of private listeners for a closed pilot. Start a [2v2 game](docs/team-game.md) or [compile your own Rust rules](docs/custom-rules.md).
 
-Try the [same program in five languages](https://10kkyvl.github.io/keldryon/docs/clients/#example). All five SDKs use the RPC definitions in `api/*.json`. The code tabs show runnable programs from the checkout. [Install an SDK](docs/packages.md) from a matching [GitHub release](https://github.com/10kkyvl/keldryon/releases) once its `SHA256SUMS` file is available. Until then use the checkout examples.
+Try the [same program in five languages](https://10kkyvl.github.io/keldryon/docs/clients/#example). All six SDKs use the RPC definitions in `api/*.json`. The [Unity SDK](docs/unity.md) supports public and player RPCs on loopback. Use the source package for v0.4.0. Future releases include `keldryon-unity.tgz`. The code tabs show runnable programs from the checkout. [Install an SDK](docs/packages.md) from a matching [GitHub release](https://github.com/10kkyvl/keldryon/releases) once its `SHA256SUMS` file is available. Until then use the checkout examples.
 
 ## First room
 
@@ -92,6 +92,7 @@ To administer this database, supply a separate randomly generated `KELDRYON_ADMI
 
 - [Lua](docs/lua.md), [Go](docs/go.md) and [Rust](docs/rust.md) clients for RPC and guest rooms
 - [TypeScript SDK and Node guest rooms](docs/sdk.md)
+- [Unity Package Manager and a C# match against Godot](docs/unity.md)
 - [Two-player Godot scene](docs/godot.md) and [installed client compatibility](docs/compatibility.md)
 - [Link a Keycloak account](docs/auth.md) using the optional [studio backend example](examples/oidc/bridge.mjs)
 - [Private save slots and atomic writes](docs/data.md)
@@ -124,7 +125,7 @@ See [offline installation](docs/releases.md) for the operator commands, [cross-v
 
 Redeem the guest ticket within 30 seconds. An open session ends after 60 seconds of inactivity or at the 15-minute limit, whichever comes first. Activity and changing rooms cannot extend that limit. In v1, obtain a new ticket and rejoin with a new identity to continue.
 
-For brief interruptions, [opt in to room v2](docs/protocol.md) on both clients. Reclaim the same seat within 15 seconds and before the original session ends. All five SDKs expose replay and an explicit history gap. From a checkout with the binary built, run `python3 -B tools/examples.py --resume ts` with Node 26. Replace `ts` with `go`, `rust`, `lua` or `godot` for [the other SDKs](docs/clients.md). Guest recovery needs no database. The standalone Arena race ends if a seat disconnects. Use [API-hosted Arena](docs/arena.md) for checkpoints and authenticated rejoining. [Private lobby sockets](docs/lobby.md) use `/lobby` with a live account session. To recover a lost worker assignment see [dispatcher recovery](docs/dispatch.md).
+For brief interruptions, [opt in to room v2](docs/protocol.md) on both clients. Reclaim the same seat within 15 seconds and before the original session ends. The five WebSocket clients expose replay and an explicit history gap. From a checkout with the binary built, run `python3 -B tools/examples.py --resume ts` with Node 26. Replace `ts` with `go`, `rust`, `lua` or `godot` for [the other SDKs](docs/clients.md). Guest recovery needs no database. The standalone Arena race ends if a seat disconnects. Use [API-hosted Arena](docs/arena.md) for checkpoints and authenticated rejoining. [Private lobby sockets](docs/lobby.md) use `/lobby` with a live account session. To recover a lost worker assignment see [dispatcher recovery](docs/dispatch.md).
 
 Local development only. HTTP, WebSocket and the database connection use plaintext. Keep the whole environment private. Anyone with a room code and a guest ticket can join while space remains. Restart drops guest rooms. Accounts, sessions and game data survive in the configured database. Keep different games in separate databases with different roles and operator keys. There is no shared-schema tenant isolation, email recovery or hosted service. Never expose this listener publicly.
 

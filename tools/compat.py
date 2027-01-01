@@ -149,6 +149,7 @@ def controls():
             "sdk/arena.gd",
             "sdk/rotation.gd",
             "sdk/generate.py",
+            "sdk/generate_unity.py",
             "sdk/godot.py",
             "sdk/roles.py",
             "sdk/gen_go.py",
@@ -170,6 +171,7 @@ def controls():
         generated = [
             "operations.ts",
             "operations.gd",
+            "unity/Runtime/Operations.cs",
             "go/operations.go",
             "rust/src/operations.rs",
             "lua/keldryon/operations.lua",
@@ -189,7 +191,7 @@ def controls():
             [*generate, "--check"], cwd=work, capture_output=True, text=True, timeout=10
         )
         if drift.returncode != 1 or not all(name in drift.stderr for name in generated):
-            raise SystemExit("New operation did not invalidate all five SDKs")
+            raise SystemExit("New operation did not invalidate all six SDKs")
         subprocess.run(generate, cwd=work, timeout=10, check=True)
         if (
             b"example.inspect"
@@ -213,6 +215,7 @@ def controls():
                 "go/operations.go",
                 "lua/keldryon/operations.lua",
                 "rust/src/operations.rs",
+                "unity/Runtime/Operations.cs",
             )
         )
         before = [path.read_bytes() for path in targets]

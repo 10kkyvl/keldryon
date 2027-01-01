@@ -47,7 +47,7 @@ jobs:
           node --test sdk/test.mjs sdk/compat.mjs
           python3 -B tools/guest.py
           KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/alpha.py sdk
-      - name: Test the five SDKs, four direct HTTP clients and published snippets
+      - name: Test the five network SDKs, four direct HTTP clients and published snippets
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends lua5.4 liblua5.4-dev lua-socket lua-dkjson lua-luaossl lua-sec luarocks unzip
@@ -79,7 +79,10 @@ jobs:
           python3 -B site/check-sdk.py --engine "$engine"
           python3 -B tools/upgrade.py --candidate --engine "$engine" --report "$RUNNER_TEMP/upgrade.json"
           cat "$RUNNER_TEMP/upgrade.json"
-      - name: Install the five packaged SDKs and verify both language bundles
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the six packaged SDKs and verify both language bundles
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |

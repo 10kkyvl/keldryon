@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added the [Unity SDK](docs/unity.md) to shared generation, package checks and automatic GitHub Release uploads. The sixth package, `keldryon-unity.tgz`, supports local public and player RPCs. Develop on Unity 6.7 LTS and check compatibility with 2022.3 LTS. The v0.4.0 downloads stay unchanged.
 - Added server dependency notices to the crate and Docker build, including the Rust library notices in the image. The documentation site now includes the Vite and Rolldown notices.
 - Added [source comparison and license checks](docs/releases.md) before SDK publication. Previously published tags and downloads stay unchanged.
 

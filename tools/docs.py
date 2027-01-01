@@ -49,6 +49,21 @@ def check_overview(readme, migrations):
             "Missing Russian guide " + file,
         )
     require("Godot 4.8" in (index.parent / "godot.md").read_text(), "Godot guide drift")
+    unity = json.loads((root / "sdk/unity/package.json").read_bytes())
+    minimum = unity["unity"]
+    require(unity["version"] == package["version"], "Unity SDK version drift")
+    require(minimum == "2022.3", "Review the Unity SDK minimum")
+    for path in ("docs/unity.md", "docs/ru/unity.md"):
+        guide = (root / path).read_text()
+        for item in (
+            "keldryon-unity.tgz",
+            unity["name"],
+            "Unity 6.7 LTS",
+            f"Unity {minimum} LTS",
+            'tools/unity.py --compile "$UNITY_APP" --compat "$UNITY_COMPAT_APP" --newtonsoft "$UNITY_JSON"',
+            'tools/unity.py --scene --engine "$GODOT_BIN"',
+        ):
+            require(item in guide, "Unity SDK guide drift in " + path)
 
 
 def main():

@@ -1,9 +1,9 @@
 {
   "name": "dev.keldryon.client",
-  "displayName": "Keldryon local client",
-  "version": "0.1.0-preview.1",
+  "displayName": "Keldryon SDK",
+  "version": "0.4.0",
   "unity": "2022.3",
-  "description": "Experimental loopback RPC client for a Keldryon game.",
+  "description": "Local public and player RPC client for a Keldryon game.",
   "license": "Apache-2.0",
   "dependencies": {
     "com.unity.nuget.newtonsoft-json": "3.2.1"

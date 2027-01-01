@@ -1,9 +1,12 @@
-"""Check the checkout-only C# runtime or pair a Unity scene with real Godot."""
+"""Check the C# SDK, compile with Unity on macOS, or pair a scene with Godot."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
+import json
 from pathlib import Path
+import plistlib
+import re
 import shutil
 import signal
 import subprocess
@@ -18,13 +21,127 @@ import soak
 from scenarios.dispatch import start
 
 PACKAGE = alpha.ROOT / "sdk/unity"
+PRIMARY = "6000.7"
+COMPATIBILITY = "2022.3"
 
 
-def build(work):
+def editor_version(app, branch):
+    info = app / "Contents/Info.plist"
+    if not info.is_file():
+        raise SystemExit(f"Expected the Unity {branch} app bundle on macOS.")
+    try:
+        version = plistlib.loads(info.read_bytes()).get("CFBundleVersion", "")
+    except (plistlib.InvalidFileException, ValueError, AttributeError):
+        raise SystemExit(f"Cannot read Unity {branch} bundle version.") from None
+    if not isinstance(version, str) or not re.fullmatch(
+        re.escape(branch) + r"\.\d+f\d+", version
+    ):
+        raise SystemExit(f"Expected Unity {branch} release, found {version!r}.")
+    return version
+
+
+def compile_sdk(work, app, version, newtonsoft):
+    # Exercise the actual editor compiler and reference assemblies without starting Unity.
+    contents = app.resolve() / "Contents"
+    modules = ["UnityEngine.CoreModule.dll"]
+    if version.startswith(PRIMARY + "."):
+        # Unity 6.7 ships the full .NET SDK. Its patch version varies across editors.
+        contents /= "Resources/Scripting"
+        runtime = contents / "DotNetSdk/dotnet"
+        compilers = list(runtime.parent.glob("sdk/*/Roslyn/bincore/csc.dll"))
+        if len(compilers) != 1:
+            raise SystemExit(f"Expected one bundled C# compiler in Unity {version}.")
+        compiler = compilers[0]
+        # Unity 6.7 forwards SerializeField to this module.
+        modules.append("UnityEngine.ScriptingModule.dll")
+    else:
+        compiler = contents / "DotNetSdkRoslyn/csc.dll"
+        runtime = contents / "NetCoreRuntime/dotnet"
+    standard = contents / "NetStandard/ref/2.1.0/netstandard.dll"
+    engine = [contents / "Managed/UnityEngine" / name for name in modules]
+    for path in (compiler, runtime, standard, *engine):
+        if not path.is_file():
+            raise SystemExit(f"Unity {version} is missing {path.name}.")
+
+    for target, folder in (("Editor", "Runtime"), ("Player", "Runtime/AOT")):
+        dll = newtonsoft.resolve() / folder / "Newtonsoft.Json.dll"
+        if not dll.is_file():
+            raise SystemExit(f"Missing {folder}/Newtonsoft.Json.dll.")
+        out = work / version / target
+        out.mkdir(parents=True)
+        symbols = "UNITY_STANDALONE;UNITY_STANDALONE_OSX"
+        if target == "Editor":
+            symbols += ";UNITY_EDITOR;UNITY_EDITOR_OSX"
+        command = [
+            runtime,
+            compiler,
+            "-noconfig",
+            "-nologo",
+            "-nostdlib+",
+            "-langversion:9",
+            "-target:library",
+            f"-define:{symbols}",
+            f"-r:{standard}",
+            f"-r:{dll}",
+        ]
+        # Keldryon.asmdef has no engine references. Only the sample can use UnityEngine.
+        for name, source, refs in (
+            ("Keldryon", "Runtime", []),
+            ("Sparks", "Samples~/Sparks", [*engine, out / "Keldryon.dll"]),
+        ):
+            subprocess.run(
+                [
+                    *command,
+                    f"-out:{name}.dll",
+                    *(f"-r:{p}" for p in refs),
+                    *sorted((PACKAGE / source).glob("*.cs")),
+                ],
+                cwd=out,
+                env=examples.environment(0),
+                check=True,
+                timeout=60,
+            )
+            assert (out / f"{name}.dll").stat().st_size > 0
+        print(f"Unity {version} {target} references OK (SDK + Sparks).", flush=True)
+
+
+def compile_editors(work, args):
+    manifest = json.loads((PACKAGE / "package.json").read_bytes())
+    if manifest["unity"] != COMPATIBILITY:
+        raise SystemExit(
+            "Unity SDK minimum changed. Review the compatibility target."
+        )
+    if not (PACKAGE / "Samples~/Sparks/SparksScene.cs").is_file():
+        raise SystemExit("Missing SparksScene.cs in the Unity sample.")
+    name = "com.unity.nuget.newtonsoft-json"
+    expected = manifest["dependencies"][name]
+    source = args.newtonsoft / "package.json"
+    try:
+        package = json.loads(source.read_bytes()) if source.is_file() else {}
+    except ValueError:
+        raise SystemExit("Cannot read Newtonsoft package.json.") from None
+    if (
+        not isinstance(package, dict)
+        or package.get("name") != name
+        or package.get("version") != expected
+    ):
+        raise SystemExit(
+            f"Point --newtonsoft at the unpacked {name} {expected} package."
+        )
+    editors = [(args.compile, editor_version(args.compile, PRIMARY))]
+    if args.compat:
+        editors.append((args.compat, editor_version(args.compat, COMPATIBILITY)))
+    for app, version in editors:
+        compile_sdk(work, app, version, args.newtonsoft)
+    print("Reference compilation only. No Unity project build or scene execution.")
+
+
+def build(work, package=PACKAGE):
     # Keep obj, bin, NuGet and SDK first-run files out of the Unity package.
     source = work / "sdk"
-    shutil.copytree(PACKAGE, source)
+    shutil.copytree(package, source, ignore=shutil.ignore_patterns("Tests~"))
     checks = source / "Tests~"
+    shutil.copytree(PACKAGE / "Tests~", checks)
     env = dict(
         examples.environment(0),
         DOTNET_CLI_HOME=str(work),
@@ -168,7 +285,29 @@ def main():
     mode.add_argument(
         "--types", action="store_true", help="only .NET fixtures, no server or Godot"
     )
+    mode.add_argument(
+        "--compile",
+        type=Path,
+        metavar="UNITY_APP",
+        help="compile SDK and sample with Unity 6.7 LTS on macOS, without running a scene",
+    )
+    parser.add_argument(
+        "--compat",
+        type=Path,
+        metavar="UNITY_APP",
+        help="also compile with the Unity 2022.3 LTS app",
+    )
+    parser.add_argument(
+        "--newtonsoft",
+        type=Path,
+        metavar="DIR",
+        help="unpacked Unity Newtonsoft JSON package for --compile",
+    )
     args = parser.parse_args()
+    if args.compile and not args.newtonsoft:
+        parser.error("--compile requires --newtonsoft DIR")
+    if not args.compile and (args.compat or args.newtonsoft):
+        parser.error("--compat and --newtonsoft require --compile")
     postgres.require(__debug__, "Assertions required")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     subprocess.run(
@@ -177,6 +316,9 @@ def main():
     )
     with TemporaryDirectory(prefix="Keldryon CSharp ") as path:
         work = Path(path)
+        if args.compile:
+            compile_editors(work, args)
+            return
         dotnet = None if args.scene else build(work)
         if not args.types:
             postgres.disposable(partial(verify, work, args, dotnet))

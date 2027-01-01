@@ -16,6 +16,8 @@
             'подключи двух локальных гостей через TypeScript и проверь доставку сообщения.',
           'keldryon-godot':
             'запусти сцену Godot для двоих без окон. Сравни итоговое состояние у обоих игроков.',
+          'keldryon-unity':
+            'проверь установку Unity SDK и сыграй против Godot. Укажи, где запускалась сцена.',
           'keldryon-arena':
             'запусти локальную гонку для двоих. Убедись, что каждый билет работает один раз.'
         }
@@ -28,6 +30,8 @@
             'connect two local guests with the TypeScript SDK and verify message delivery.',
           'keldryon-godot':
             'run the two-player Godot scene headlessly. Compare the clients’ final match states.',
+          'keldryon-unity':
+            'verify the Unity SDK installation and play against Godot. Say where the scene ran.',
           'keldryon-arena':
             'run a two-player race locally. Check that each seat ticket works only once.'
         }
