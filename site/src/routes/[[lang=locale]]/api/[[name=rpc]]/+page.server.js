@@ -17,7 +17,14 @@ export function load({ params }) {
       return { key, text, html: highlight(text, 'json') };
     }),
     methods: methods.map(({ name, module }) => {
-      const id = { admin: 'console', stream: 'notifications' }[module] || module;
+      const id = {
+        admin: 'console',
+        stream: 'notifications',
+        team: 'team-game',
+        season: 'economy',
+        spectator: 'game',
+        tournament: 'game'
+      }[module] || module;
       return { name, module: labels[id], url: operation(name, ru), id };
     })
   };

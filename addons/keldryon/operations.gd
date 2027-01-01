@@ -5,11 +5,14 @@ extends "./client.gd"
 const MODELS := {
 	"admin.access": {"input": {"disabled": "boolean", "id": "number"}, "output": {"disabled": "boolean", "revoked": "number"}},
 	"admin.allocate": {"input": {"match_id": "number", "server": "string"}, "output": {"first_id": "number", "first_ticket": "string", "match_id": "number", "second_id": "number", "second_ticket": "string", "server_token": "string"}},
+	"admin.assign": {"input": {"match_id": "number", "server": "string", "server_token": "string"}, "output": {"created": "boolean", "first_id": "number", "first_ticket": "string", "match_id": "number", "second_id": "number", "second_ticket": "string"}},
+	"admin.assignment": {"input": {"action": "string", "match_id": "number", "server": "string"}, "output": {"expires_at": "number?", "state": "string", "winner_id": "number?"}},
 	"admin.audit": {"input": {}, "output": {"events": [{"account_id": "number", "action": "string", "created_at": "number", "id": "number", "revoked": "number"}]}},
 	"admin.budget": {"input": {}, "output": {"active": "number", "cap_cents": "number", "enabled": "boolean", "period": "string", "remaining_cents": "number", "reserved_cents": "number", "revision": "number", "slots": "number", "threshold": "number"}},
 	"admin.drain": {"input": {"generation": "number", "name": "string", "seconds": "number"}, "output": {"active": "number", "alive": "boolean", "drain_until": "number?", "expires_at": "number", "free": "number", "generation": "number", "name": "string", "node": "string", "overdue": "boolean", "region": "string", "slots": "number"}},
 	"admin.grant": {"input": {"role": "string"}, "output": {"id": "number", "role": "string", "token": "string"}},
 	"admin.identity_proof": {"input": {"purpose": "string", "subject": "string", "target_id": "number?"}, "output": {"expires_at": "number", "proof": "string", "provider": "string"}},
+	"admin.incidents": {"input": {"action?": "string", "after?": "number", "from_ms?": "number", "operation_id?": "string", "to_ms?": "number"}, "output": {"events": [{"action": "string", "created_at": "number", "id": "number", "operation_id": "string", "outcome": "string", "role": "string", "target_role": "string?"}], "next": "number?"}},
 	"admin.limit": {"input": {"cap_cents": "number", "enabled": "boolean", "revision": "number"}, "output": {"active": "number", "cap_cents": "number", "enabled": "boolean", "period": "string", "remaining_cents": "number", "reserved_cents": "number", "revision": "number", "slots": "number", "threshold": "number"}},
 	"admin.me": {"input": {}, "output": {"id": "number?", "role": "string"}},
 	"admin.nodes": {"input": {}, "output": {"nodes": [{"active": "number", "alive": "boolean", "drain_until": "number?", "expires_at": "number", "free": "number", "generation": "number", "name": "string", "node": "string", "overdue": "boolean", "region": "string", "slots": "number"}]}},
@@ -105,8 +108,25 @@ const MODELS := {
 	"profile.put": {"input": {"data": "json", "owner_id": "number", "version": "number"}, "output": {"data": "json", "owner_id": "number", "version": "number"}},
 	"queue.cancel": {"input": {"queue_id": "number"}, "output": {"cancelled": "boolean"}},
 	"queue.join": {"input": {"max_win_gap?": "number", "region": "string", "ruleset?": "string", "turn_seconds": "number"}, "output": {"expires_at": "number?", "match_id": "number?", "queue_id": "number?", "region": "string?", "state": "string", "turn_seconds": "number?"}},
+	"season.top": {"input": {"after?": "number", "limit?": "number", "month?": "string"}, "output": {"closed": "boolean", "ends_at": "string", "items": [{"account_id": "number", "rank": "number", "score": "number"}], "starts_at": "string"}},
 	"server.result": {"input": {"match_id": "number", "simulation_ns": "number", "ticks": "number", "winner_id": "number"}, "output": {"recorded": "boolean"}},
 	"server.started": {"input": {"match_id": "number"}, "output": {"started": "boolean"}},
+	"spectator.get": {"input": {"match_id": "number"}, "output": {"remaining": "number", "state": "string", "version": "number"}},
+	"spectator.invite": {"input": {"match_id": "number", "player_id": "number"}, "output": {"expires_at": "number"}},
+	"spectator.revoke": {"input": {"match_id": "number", "player_id": "number"}, "output": {"revoked": "boolean"}},
+	"team.cancel": {"input": {"queue_id": "number"}, "output": {"cancelled": "boolean"}},
+	"team.current": {"input": {}, "output": {"expires_at": "number?", "match_id": "number?", "queue_id": "number?", "state": "string"}},
+	"team.get": {"input": {"match_id": "number"}, "output": {"board": "json", "expires_at": "number?", "match_id": "number", "region": "string", "revision": "number", "ruleset": "string", "seats": [{"account_id": "number", "ready": "boolean", "team": "number"}], "state": "string", "version": "number", "winner_team": "number?"}},
+	"team.history": {"input": {"before?": "number", "limit?": "number"}, "output": {"items": [{"match_id": "number", "revision": "number", "ruleset": "string", "team": "number", "winner_team": "number", "won": "boolean"}]}},
+	"team.join": {"input": {"latency_ms?": "number", "party_id": "number", "region": "string", "revision": "number"}, "output": {"expires_at": "number?", "match_id": "number?", "queue_id": "number?", "state": "string"}},
+	"team.move": {"input": {"command": "json", "match_id": "number", "version": "number"}, "output": {"board": "json", "expires_at": "number?", "match_id": "number", "region": "string", "revision": "number", "ruleset": "string", "seats": [{"account_id": "number", "ready": "boolean", "team": "number"}], "state": "string", "version": "number", "winner_team": "number?"}},
+	"team.ready": {"input": {"accept": "boolean", "match_id": "number", "region?": "string"}, "output": {"board": "json", "expires_at": "number?", "match_id": "number", "region": "string", "revision": "number", "ruleset": "string", "seats": [{"account_id": "number", "ready": "boolean", "team": "number"}], "state": "string", "version": "number", "winner_team": "number?"}},
+	"tournament.create": {"input": {"region": "string"}, "output": {"tournament_id": "number"}},
+	"tournament.get": {"input": {"tournament_id": "number"}, "output": {"owner_id": "number", "players": ["number"], "region": "string", "slots": [{"expires_at": "number?", "first_id": "number?", "match_id": "number?", "second_id": "number?", "slot": "number", "state": "string", "winner_id": "number?"}], "state": "string", "tournament_id": "number", "winner_id": "number?"}},
+	"tournament.join": {"input": {"tournament_id": "number"}, "output": {"tournament_id": "number"}},
+	"tournament.play": {"input": {"slot": "number", "tournament_id": "number"}, "output": {"match_id": "number"}},
+	"tournament.result": {"input": {"match_id": "number", "slot": "number", "tournament_id": "number"}, "output": {"winner_id": "number"}},
+	"tournament.start": {"input": {"tournament_id": "number"}, "output": {"tournament_id": "number"}},
 	"wallet.get": {"input": {}, "output": {"coins": "number"}},
 	"wallet.history": {"input": {"before?": "number", "limit?": "number"}, "output": {"items": [{"coins": "number", "created_at": "string", "id": "number", "match_id": "number", "points": "number"}]}},
 }
@@ -118,6 +138,14 @@ func rpc_admin_access(input: Dictionary) -> Dictionary:
 
 func rpc_admin_allocate(input: Dictionary) -> Dictionary:
 	return await _request("admin.allocate", "admin", MODELS["admin.allocate"], input)
+
+
+func rpc_admin_assign(input: Dictionary) -> Dictionary:
+	return await _request("admin.assign", "admin", MODELS["admin.assign"], input)
+
+
+func rpc_admin_assignment(input: Dictionary) -> Dictionary:
+	return await _request("admin.assignment", "admin", MODELS["admin.assignment"], input)
 
 
 func rpc_admin_audit(input: Dictionary) -> Dictionary:
@@ -138,6 +166,10 @@ func rpc_admin_grant(input: Dictionary) -> Dictionary:
 
 func rpc_admin_identity_proof(input: Dictionary) -> Dictionary:
 	return await _request("admin.identity_proof", "admin", MODELS["admin.identity_proof"], input)
+
+
+func rpc_admin_incidents(input: Dictionary) -> Dictionary:
+	return await _request("admin.incidents", "admin", MODELS["admin.incidents"], input)
 
 
 func rpc_admin_limit(input: Dictionary) -> Dictionary:
@@ -520,12 +552,80 @@ func rpc_queue_join(input: Dictionary) -> Dictionary:
 	return await _request("queue.join", "player", MODELS["queue.join"], input)
 
 
+func rpc_season_top(input: Dictionary) -> Dictionary:
+	return await _request("season.top", "player", MODELS["season.top"], input)
+
+
 func rpc_server_result(input: Dictionary) -> Dictionary:
 	return await _request("server.result", "server", MODELS["server.result"], input)
 
 
 func rpc_server_started(input: Dictionary) -> Dictionary:
 	return await _request("server.started", "server", MODELS["server.started"], input)
+
+
+func rpc_spectator_get(input: Dictionary) -> Dictionary:
+	return await _request("spectator.get", "player", MODELS["spectator.get"], input)
+
+
+func rpc_spectator_invite(input: Dictionary) -> Dictionary:
+	return await _request("spectator.invite", "player", MODELS["spectator.invite"], input)
+
+
+func rpc_spectator_revoke(input: Dictionary) -> Dictionary:
+	return await _request("spectator.revoke", "player", MODELS["spectator.revoke"], input)
+
+
+func rpc_team_cancel(input: Dictionary) -> Dictionary:
+	return await _request("team.cancel", "player", MODELS["team.cancel"], input)
+
+
+func rpc_team_current(input: Dictionary) -> Dictionary:
+	return await _request("team.current", "player", MODELS["team.current"], input)
+
+
+func rpc_team_get(input: Dictionary) -> Dictionary:
+	return await _request("team.get", "player", MODELS["team.get"], input)
+
+
+func rpc_team_history(input: Dictionary) -> Dictionary:
+	return await _request("team.history", "player", MODELS["team.history"], input)
+
+
+func rpc_team_join(input: Dictionary) -> Dictionary:
+	return await _request("team.join", "player", MODELS["team.join"], input)
+
+
+func rpc_team_move(input: Dictionary) -> Dictionary:
+	return await _request("team.move", "player", MODELS["team.move"], input)
+
+
+func rpc_team_ready(input: Dictionary) -> Dictionary:
+	return await _request("team.ready", "player", MODELS["team.ready"], input)
+
+
+func rpc_tournament_create(input: Dictionary) -> Dictionary:
+	return await _request("tournament.create", "player", MODELS["tournament.create"], input)
+
+
+func rpc_tournament_get(input: Dictionary) -> Dictionary:
+	return await _request("tournament.get", "player", MODELS["tournament.get"], input)
+
+
+func rpc_tournament_join(input: Dictionary) -> Dictionary:
+	return await _request("tournament.join", "player", MODELS["tournament.join"], input)
+
+
+func rpc_tournament_play(input: Dictionary) -> Dictionary:
+	return await _request("tournament.play", "player", MODELS["tournament.play"], input)
+
+
+func rpc_tournament_result(input: Dictionary) -> Dictionary:
+	return await _request("tournament.result", "player", MODELS["tournament.result"], input)
+
+
+func rpc_tournament_start(input: Dictionary) -> Dictionary:
+	return await _request("tournament.start", "player", MODELS["tournament.start"], input)
 
 
 func rpc_wallet_get(input: Dictionary) -> Dictionary:

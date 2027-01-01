@@ -1,6 +1,21 @@
 # Changes
 
-## 0.4.0 · Local preview
+## 0.4.0 · Public alpha
+
+- [Link a local Keycloak account](docs/auth.md) through a studio backend. The optional Node.js example uses the existing sign-in API. Local login remains available if Keycloak goes offline.
+- Check startup with `keldryon doctor` and [play a first game](docs/install.md) with the Go SDK. The [C# preview](docs/sdk.md) is separate from the five SDK packages.
+- Added [monthly standings](docs/economy.md), [knockout tournaments and private spectator views](docs/game.md), [delegated service keys and incident history](docs/console.md), and [player data export](docs/data.md).
+- Back up before [migrations 0024 and 0025](docs/upgrade.md). Roll back with the earlier binary and database copy, retaining new writes separately. Rehearse [scheduled backup checks](docs/recovery.md), [offline recovery and one-node updates](docs/byos.md) and [package inspection](docs/releases.md).
+
+- Added [HTTPS, WSS and trusted worker routing](docs/gateway.md) to the five SDKs. Numeric ports still use loopback. The studio proxy is optional.
+- Play [2v2](docs/team-game.md) with individual results and rewards. Build a server with [your own Rust rules](docs/custom-rules.md). Back up before [migration 0023](docs/upgrade.md). Restore the original database and binary together to roll back.
+- Reused fixed Arena queries per connection and reduced database round trips. Added a [concurrent race test](docs/multiload.md) and a [two-host recovery drill](docs/failover.md).
+
+- Added [private lobby sockets](docs/lobby.md), application-led sign-in examples and [Arena races](docs/arena.md) in all five SDKs. The opt-in API mode restores revision 1 races after a disconnect or owner change.
+- Recover pending server assignments with [admin.assign and admin.assignment](docs/dispatch.md). [Owner metrics](docs/operations.md) default to off. Back up before [migrations 0021 and 0022](docs/upgrade.md).
+
+- All five SDKs can [resume a guest room](docs/protocol.md) over `/v2/ws` for up to 15 seconds. Check for a replay gap before continuing. Both protocols now bound queued bytes per guest and room. A slow client may receive close code 4002.
+- Added [turn recovery](docs/recovery.md) for Sparks and Stride, database interruption checks and [optional admission limits](docs/api.md#request-limits). Back up schema 18 before applying [migrations 0019 and 0020](docs/upgrade.md). Roll back with the previous database copy and binary.
 
 - [Install the five SDKs](docs/packages.md) from a matching GitHub release. Each release includes installation checks, a Go module tag, EN/RU guides, AI skills and SHA-256 checksums. Existing source imports keep working.
 - Added SDKs for [Lua](docs/lua.md), [Go](docs/go.md) and [Rust](docs/rust.md). All five clients share one generator and role map. TypeScript now offers named methods alongside `call`. Godot adds guest sockets and recoverable secret rotation. [Examples](docs/clients.md) include rooms, saves, explicit replay and interrupted credential updates. The site highlights code at build time. Existing RPC names and stored data are unchanged.
@@ -11,7 +26,7 @@
 - Added an optional regional registry, generation fencing, draining, per-worker capacity, a trusted SDK routing map and pinned revisions for existing and new games.
 - Added a [standalone real-time race](docs/arena.md) with two WebSocket players, one-use tickets, a bounded fixed clock, per-game accounting and a [dedicated worker handoff](docs/dispatch.md). Replaying the result cannot duplicate rewards.
 - Added two-stage secret changes and a local bridge for a trusted studio that authenticates its own players. Existing clients retain the original login and rotation operations.
-- Migrations 0016–0018 require the matching binary. Back up first and upgrade a separate copy. Exclude pending credentials, worker registrations and dispatches during restore. Reconfigure workers before accepting new games. For [rollback](docs/upgrade.md), stop writes, preserve later records separately and switch to the previous snapshot and binary.
+- Migrations 0016–0025 require the matching binary. Back up first and upgrade a separate copy. Exclude pending credentials, worker registrations and dispatches during restore. Reconfigure workers before accepting new games. For [rollback](docs/upgrade.md), stop writes, preserve later records separately and switch to the previous snapshot and binary.
 
 ## 0.3.0 · Local preview
 

@@ -1,4 +1,76 @@
 export const descriptions = {
+  'admin.incidents': [
+    'Follow an operation from the first attempt to the outcome in this project.',
+    'Показывает попытку и итог операции в текущей игре.'
+  ],
+  'season.top': [
+    'Read the current monthly standings or the final scores for a past month.',
+    'Показывает рейтинг текущего месяца или итоги завершённого сезона.'
+  ],
+  'tournament.create': [
+    'Open registration for a knockout tournament in one region.',
+    'Открывает регистрацию на турнир с выбыванием в одном регионе.'
+  ],
+  'tournament.join': [
+    'Enter a tournament before the bracket is set.',
+    'Регистрирует игрока до формирования турнирной сетки.'
+  ],
+  'tournament.start': [
+    'Close registration and seed the first round.',
+    'Закрывает регистрацию и определяет пары первого раунда.'
+  ],
+  'tournament.get': [
+    'Read the bracket, deadlines and winners.',
+    'Показывает сетку, сроки и победителей.'
+  ],
+  'tournament.play': [
+    'Open the match for your bracket slot.',
+    'Открывает матч для вашей пары в сетке.'
+  ],
+  'tournament.result': [
+    'Advance the winner using the result saved by the server.',
+    'Проводит победителя дальше по сохранённому сервером результату.'
+  ],
+  'spectator.invite': [
+    'Let one player watch a limited view of this match.',
+    'Приглашает одного игрока посмотреть открытую часть матча.'
+  ],
+  'spectator.get': [
+    'Read the score and version while your invitation is valid.',
+    'Показывает остаток и версию матча, пока приглашение действует.'
+  ],
+  'spectator.revoke': [
+    'End the invited player’s access to this match.',
+    'Закрывает зрителю доступ к этому матчу.'
+  ],
+  'team.join': [
+    'Queue your confirmed party for a team match in one region.',
+    'Ставит готовый отряд в очередь на командный матч в выбранном регионе.'
+  ],
+  'team.cancel': [
+    'Remove your party from the waiting queue.',
+    'Снимает ваш отряд с очереди до подбора соперника.'
+  ],
+  'team.current': [
+    'Find your open team queue or current team match.',
+    'Показывает вашу заявку или текущий командный матч.'
+  ],
+  'team.ready': [
+    'Confirm your seat or decline the match before play starts.',
+    'Подтверждает место или отменяет матч до начала игры.'
+  ],
+  'team.get': [
+    'Read the saved board, roster, pinned rules and outcome.',
+    'Показывает сохранённое поле, составы, версию правил и итог.'
+  ],
+  'team.move': [
+    'Submit a game command for the current board version.',
+    'Отправляет игровую команду для текущей версии поля.'
+  ],
+  'team.history': [
+    'Read your completed team games, including losses.',
+    'Показывает ваши завершённые командные матчи, включая поражения.'
+  ],
   'admin.me': [
     'Check which staff role this key grants.',
     'Проверяет, какая роль доступна по этому ключу.'
@@ -175,6 +247,14 @@ export const descriptions = {
   'admin.allocate': [
     'Assign a dedicated match to a trusted server and issue its credentials once.',
     'Назначает матч доверенному серверу и однократно выдаёт данные подключения.'
+  ],
+  'admin.assign': [
+    'Reserve a worker with a fresh server token. Repeat the same call after a lost reply.',
+    'Бронирует процесс с новым серверным токеном. Если ответ потерян, повторите тот же вызов.'
+  ],
+  'admin.assignment': [
+    'Inspect an assignment or cancel it before the worker starts.',
+    'Показывает состояние назначения или отменяет его до подтверждения запуска.'
   ],
   'server.started': [
     'Confirm the allocated worker is ready for the two players.',

@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - name: Check Rust, v1 fixtures, demo and package
         run: python3 tools/check.py
@@ -33,7 +34,7 @@ jobs:
       - name: Test the five SDKs, four direct HTTP clients and published snippets
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends lua5.4 liblua5.4-dev lua-socket lua-dkjson lua-luaossl luarocks unzip
+          sudo apt-get install -y --no-install-recommends lua5.4 liblua5.4-dev lua-socket lua-dkjson lua-luaossl lua-sec luarocks unzip
           sdk_tools="$RUNNER_TEMP/alpha-sdk"
           ln -s "$(command -v lua5.4)" "$sdk_tools/lua"
           export PATH="$sdk_tools:$sdk_tools/node_modules/.bin:$PATH"
@@ -46,30 +47,64 @@ jobs:
           (cd sdk/go && go mod verify && go test -race ./... && go vet ./...)
           (cd sdk/rust && cargo fmt --check && cargo test --locked && cargo clippy --all-targets --locked -- -D warnings)
           python3 -B tools/examples.py
-          for mode in sdk guest replay rotation; do
+          for mode in sdk guest resume replay rotation; do
             python3 -B tools/examples.py "--$mode" --engine "$engine"
           done
           python3 -B tools/godot.py --require-engine --engine "$engine"
+          python3 -B tools/arena_clients.py --engine "$engine"
+          python3 -B tools/player_session.py --engine "$engine"
+          docker pull nginx:1.30.7-alpine
+          docker pull python:3.12-alpine
+          python3 -B tools/edge.py --engine "$engine"
           cd site
           npm ci --ignore-scripts --no-audit --no-fund
           node test-calls.mjs
           cd ..
           python3 -B site/check-sdk.py --engine "$engine"
+          python3 -B tools/upgrade.py --candidate --engine "$engine" --report "$RUNNER_TEMP/upgrade.json"
+          cat "$RUNNER_TEMP/upgrade.json"
       - name: Install the five packaged SDKs and verify both language bundles
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           sdk_tools="$RUNNER_TEMP/alpha-sdk"
           export PATH="$sdk_tools:$sdk_tools/node_modules/.bin:$PATH"
+          export KELDRYON_PG_BIN="$(pg_config --bindir)"
           python3 -B tools/test_sdk_release.py
           args=()
           if [ "$GITHUB_EVENT_NAME" = release ]; then args=(--tag "$RELEASE_TAG"); fi
           python3 -B tools/sdk_release.py --out "$RUNNER_TEMP/sdk-assets" \
-            --engine "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "${args[@]}"
+            --engine "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" --edge "${args[@]}"
+          docker build --pull -t keldryon:inventory .
+          python3 -B tools/components.py --image keldryon:inventory \
+            --sdk "$RUNNER_TEMP/sdk-assets" --out "$RUNNER_TEMP/components.json" --test
+      - name: Keep candidate evidence separate from the public SDK assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/components.json
+            ${{ runner.temp }}/upgrade.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Exercise all operations and restore an isolated backup
         run: |
           export KELDRYON_PG_BIN="$(pg_config --bindir)"
+          python3 -B tools/doctor.py --test
+          python3 -B tools/first_game.py
           python3 tools/alpha.py
+          python3 -B tools/incidents.py
+          python3 -B tools/player_data.py --test
+          python3 -B tools/seasons.py
+          python3 -B tools/tournaments.py
+          python3 -B tools/spectators.py
+          python3 -B tools/verify_backup.py --test
+          python3 -B tools/byos.py --offline-test
+          python3 -B tools/node_upgrade.py
+          python3 -B tools/team_game.py
+          python3 -B tools/matchmaking.py
+          python3 -B tools/custom_rules.py
+          python3 -B tools/arena_load.py --smoke
           python3 -B tools/cluster.py
           python3 -B tools/arena.py
           python3 -B tools/arena.py --isolation
@@ -77,6 +112,13 @@ jobs:
           python3 tools/backup.py --test
           python3 tools/recovery.py
           python3 tools/failover.py
+          python3 -B tools/match_recovery.py
+          python3 -B tools/admission.py
+          python3 -B tools/assignment.py
+          python3 -B tools/lobby_room.py
+          python3 -B tools/arena_rejoin.py
+          python3 -B tools/metrics.py
+          python3 -B tools/soak.py --smoke
           python3 tools/projects.py
       - name: Verify the tests reject known deadline, admission and reward faults
         run: KELDRYON_PG_BIN="$(pg_config --bindir)" python3 -B tools/probe.py --relay --game
@@ -93,6 +135,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           overwrite: true
+
+  oidc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.8.2'
+          package-manager-cache: false
+      - name: Exercise studio sign-in with a temporary local Keycloak
+        run: |
+          cargo build --locked
+          export KELDRYON_PG_BIN="$(pg_config --bindir)"
+          docker pull quay.io/keycloak/keycloak:26.8.4
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/browser-binaries"
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund --no-save playwright@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          "$NODE_PATH/.bin/playwright" install --with-deps --only-shell chromium
+          python3 -B tools/oidc.py
 
   site:
     runs-on: ubuntu-24.04
@@ -120,7 +184,7 @@ jobs:
 
   release-sdk:
     if: github.event_name == 'release' && github.repository == '10kkyvl/keldryon'
-    needs: [local, site]
+    needs: [local, site, oidc]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     concurrency:

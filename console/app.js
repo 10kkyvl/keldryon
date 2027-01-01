@@ -29,6 +29,9 @@
   let retry = false;
   let statementPages = [0];
   let statement;
+  let incidentFilters = {};
+  let incidentPages = [0];
+  let incidentPage;
 
   async function readiness() {
     probe?.abort();
@@ -79,7 +82,13 @@
     $("confirmation").close();
     $("details").close();
     $("eventDetails").close();
-    budget = statement = undefined;
+    budget = statement = incidentPage = undefined;
+    incidentFilters = {};
+    incidentPages = [0];
+    $("incidentFilter").reset();
+    for (const id of ["exportIncidents", "prevIncidents", "nextIncidents"]) $(id).disabled = true;
+    text("incidentRows", "");
+    text("incidentPage", "");
     statementPages = [0];
     retry = false;
     clearQuote();
@@ -193,8 +202,59 @@
     showTab("audit");
   }
 
+  function readIncidentFilters() {
+    const filters = {};
+    if ($("incidentAction").value) filters.action = $("incidentAction").value;
+    if ($("operationId").value) filters.operation_id = $("operationId").value;
+    if ($("incidentFrom").value) filters.from_ms = Date.parse($("incidentFrom").value);
+    if ($("incidentTo").value) filters.to_ms = Date.parse($("incidentTo").value);
+    return filters;
+  }
+
+  function invalidateIncidents() {
+    for (const id of ["exportIncidents", "prevIncidents", "nextIncidents"]) $(id).disabled = true;
+    text("incidentPage", "Apply filters to update these results.");
+  }
+
+  async function incidents(filters, pages, exporting = false) {
+    const query = { ...filters, after: pages.at(-1) };
+    const result = await rpc("incidents", query);
+    const changed = exporting && JSON.stringify(result) !== JSON.stringify(incidentPage);
+    incidentFilters = filters;
+    incidentPages = pages;
+    incidentPage = result;
+    text("incidentRows", "");
+    for (const e of result.events) {
+      const operation = element("button", e.operation_id);
+      operation.onclick = () => run(() => {
+        invalidateIncidents();
+        $("incidentFilter").reset();
+        $("operationId").value = e.operation_id;
+        return incidents({ operation_id: e.operation_id }, [0]);
+      });
+      const actor = element("div", e.role);
+      if (e.target_role) actor.append(element("small", "Target: " + e.target_role));
+      row("incidentRows", operation, new Date(e.created_at).toISOString(), e.action, actor, e.outcome);
+    }
+    text("incidentPage", result.events.length
+      ? "Page " + pages.length + " · " + result.events.length + " events · " +
+        (result.next === null ? "End of history" : "More available")
+      : "No matching events.");
+    $("prevIncidents").disabled = pages.length === 1;
+    $("nextIncidents").disabled = result.next === null;
+    $("exportIncidents").disabled = result.events.length === 0;
+    showTab("incidents");
+    if (JSON.stringify(filters) !== JSON.stringify(readIncidentFilters())) {
+      invalidateIncidents();
+    } else if (changed) {
+      text("notice", "History changed. Review the refreshed page before exporting again.");
+    } else if (exporting && result.events.length) {
+      download("incidents-page-" + pages.length + ".json", result);
+    }
+  }
+
   function showTab(active) {
-    for (const id of ["players", "audit", "budget", "reports", "staff"]) {
+    for (const id of ["players", "audit", "incidents", "budget", "reports", "staff"]) {
       $(id).hidden = id !== active;
       $(id + "Tab").setAttribute("aria-pressed", id === active);
     }
@@ -207,6 +267,7 @@
     text("updated", "Updated " + new Date().toLocaleTimeString("en-GB"));
     if (!$("budget").hidden) await loadBudget();
     else if (!$("audit").hidden) await audit();
+    else if (!$("incidents").hidden) await incidents(readIncidentFilters(), [0]);
     else if (!$("staff").hidden) await staff();
     else if (!$("reports").hidden) await reports();
     else await players(prefix, cursors);
@@ -280,10 +341,10 @@
     }
   }
 
-  function exportPage() {
-    const file = new Blob([JSON.stringify(statement, null, 2)], { type: "application/json" });
+  function download(name, data) {
+    const file = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const link = document.createElement("a");
-    link.download = "budget-page-" + statementPages.length + ".json";
+    link.download = name;
     link.href = URL.createObjectURL(file);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -540,7 +601,7 @@
       if (!operator && role !== "support") throw new Error("unauthorized");
       text("role", role + (owner ? "" : " #" + identity.id));
       for (const id of ["access", "staffTab", "policy", "reserve", "history"]) $(id).hidden = !owner;
-      for (const id of ["reportsTab", "revoke"]) $(id).hidden = !operator;
+      for (const id of ["reportsTab", "incidentsTab", "revoke"]) $(id).hidden = !operator;
       text("estimateTitle", owner ? "Reservation" : "Estimate");
       await refresh();
     });
@@ -550,6 +611,21 @@
   $("refresh").onclick = () => run(refresh);
   $("playersTab").onclick = () => run(() => players(prefix, cursors));
   $("auditTab").onclick = () => run(audit);
+  $("incidentsTab").onclick = () => run(() => incidents(readIncidentFilters(), [0]));
+  $("incidentFilter").oninput = invalidateIncidents;
+  $("incidentFilter").onsubmit = event => {
+    event.preventDefault();
+    run(() => incidents(readIncidentFilters(), [0]));
+  };
+  $("clearIncidents").onclick = () => run(() => {
+    invalidateIncidents();
+    $("incidentFilter").reset();
+    return incidents({}, [0]);
+  });
+  $("prevIncidents").onclick = () => run(() => incidents(incidentFilters, incidentPages.slice(0, -1)));
+  $("nextIncidents").onclick = () => run(() => incidents(incidentFilters, [...incidentPages, incidentPage.next]));
+  // Fetch again even for an unchanged page. A revoked grant must not export cached rows.
+  $("exportIncidents").onclick = () => run(() => incidents(incidentFilters, incidentPages, true));
   $("budgetTab").onclick = () => run(loadBudget);
   $("policy").onsubmit = reviewPolicy;
   $("allocation").oninput = clearQuote;
@@ -560,7 +636,7 @@
   $("reserve").onclick = reviewReservation;
   $("earlier").onclick = () => run(() => loadStatement(statementPages.slice(0, -1)));
   $("later").onclick = () => run(() => loadStatement([...statementPages, statement.next]));
-  $("export").onclick = exportPage;
+  $("export").onclick = () => download("budget-page-" + statementPages.length + ".json", statement);
   $("closeEvent").onclick = () => $("eventDetails").close();
   $("search").onsubmit = event => {
     event.preventDefault();

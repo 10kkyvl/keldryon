@@ -296,6 +296,11 @@ def suite(folder, root, env):
             boundary.outage(port, sql, call, b["token"])
             print("Database outage, liveness, readiness and reconnection OK")
     if len(sys.argv) == 1:
+        import team_game
+        import tournaments
+
+        team_game.smoke(game_env, start)
+        tournaments.smoke(game_env, start)
         worker = dict(
             game_env,
             KELDRYON_NODE_NAME="standby",

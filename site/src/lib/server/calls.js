@@ -36,6 +36,8 @@ const values = {
   ruleset: 'sparks',
   action: 'check_removal',
   match_id: 31,
+  tournament_id: 7,
+  slot: 5,
   server: 'arena-1',
   winner_id: 7,
   ticks: 100,
@@ -49,18 +51,20 @@ const values = {
   lobby_id: 3,
   account_id: 8,
   party_id: 4,
+  command: { points: 1 },
   player_id: 8,
   ready: true,
   group_id: 6,
   text: '🎮',
   after: 0
 };
-const dynamic = new Set(['proof', 'secret', 'request_id', 'period']);
+const dynamic = new Set(['proof', 'secret', 'request_id', 'period', 'server_token']);
 function body(name, input) {
   const payload = {};
   for (const key of Object.keys(input)) {
     if (key.endsWith('?')) continue;
     if (dynamic.has(key)) payload[key] = Symbol(key);
+    else if (key === 'action' && name === 'admin.assignment') payload[key] = 'inspect';
     else if (key === 'name' && name.startsWith('object.')) payload[key] = 'slot_1';
     else if (key === 'name' && name === 'admin.drain') payload[key] = 'node-a';
     else if (key === 'version' && name.endsWith('.delete')) payload[key] = 42;

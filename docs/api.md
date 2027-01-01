@@ -17,6 +17,10 @@ Send a JSON object to `POST /v1/rpc/<operation>` with `Content-Type: application
 | Parties | [Roster and confirmation](party.md) | [party](../api/party.json) |
 | Lobby | [Invitations and reconnect](lobby.md) | [lobby](../api/lobby.json) |
 | Game | [Matchmaking and turns](game.md) | [game](../api/game.json) |
+| Team matches | [Party queues and results](team-game.md) | [team](../api/team.json) |
+| Monthly ranking | [Closed standings](economy.md) | [season](../api/season.json) |
+| Elimination | [Brackets](game.md) | [tournament](../api/tournament.json) |
+| Audience | [Invited spectators](game.md) | [spectator](../api/spectator.json) |
 | Economy | [Ledger, rank and inventory](economy.md) | [economy](../api/economy.json) |
 | Administration | [Access and audit](#administration) | [admin](../api/admin.json) |
 | Placement | [Workers and drain](cluster.md) | [cluster](../api/cluster.json) |
@@ -31,7 +35,7 @@ HTTP 200 returns the operation's response object. Failures have one string field
 
 A 401 requires a valid credential. For 403 verify the caller's permissions. Some private records use 404 to hide their existence. On a 409 read fresh state and decide whether the action still applies. Respect 429 limits. A 503 with `database_disabled` means the service started in guest mode. A timeout, lost response or `unavailable` may leave a write's outcome unknown. Never blindly retry a registration, secret rotation, chat send, match move or other mutation.
 
-API credentials have distinct roles. Only the owner may issue studio proofs, inspect or drain workers, check or change rule defaults and allocate dedicated games. The two `server.*` operations require a separate per-match token. `arena.ticket` and `match.revision` are participant operations.
+API credentials have distinct roles. The owner can delegate studio proofs to the `identity` role and dedicated game allocation and assignments to `dispatcher`. Use separate credentials. Worker draining and rule changes stay with the owner. See [roles and incident history](console.md). The two `server.*` operations require a separate per-match token. `arena.ticket` and `match.revision` are participant operations.
 
 ## Administration
 
@@ -44,3 +48,21 @@ Use the [console](console.md) or supply the server's separate operator key with 
 [Rules](../src/api/rules.rs) defines a typed handler for each compiled variant. Add a variant to `Ruleset`, its stable queue key and its `Rules` implementation. A handler receives the actor, turn owner, database time and deadline in milliseconds, remaining count, last take and requested take. The host rejects invalid actors and late actions, applies the movement and persists the result. Assign a new [revision](upgrade.md#change-the-rules-for-future-games) for a rule change and keep the old handler available for running games. Register a default revision in a migration when adding a new key. Deploy the same handlers on every writer.
 
 [Queue and match code](../src/api/game.rs) owns admission, turn versions, deadlines and lease verification. [Economy](../src/api/economy.rs) issues rewards in the same transaction. The second [rule example](game.md#choosing-rules) reuses the same network, session and reward paths. A game with a different state shape needs its own typed state and schema. The server loads no third-party modules at runtime.
+
+## Request limits
+
+For an isolated test set `KELDRYON_RATE_LIMITS=1` on every worker before startup. The default is off. The existing ticket, connection, queue and sign-in limits apply either way. All numbers below are fixed windows starting at the first request.
+
+| Scope | Shared budget |
+| --- | --- |
+| Source IP on one listener | 16 simultaneous admitted requests or sockets. Every 10 seconds allow 6 sign-ins including registrations, 24 guest ticket or upgrade requests combined and 240 other RPCs |
+| Project database | 6,000 RPCs including up to 120 sign-ins per 60 seconds across participating processes |
+| Player account | 240 RPCs per 60 seconds across sessions and nodes |
+
+RPCs spend admission even if the operation fails. Signing in starts a new session without resetting the account budget. Shared windows use PostgreSQL and a separate transaction. Guest rooms work independently of PostgreSQL. Health probes and the static console remain available. Each listener tracks up to 1,024 sources. When the table fills, new sources must wait for cleanup. These limits apply to admission, not individual WebSocket messages.
+
+On HTTP 429 `rate_limited`, wait for `Retry-After` (10 seconds for source limits, 60 for shared windows). A new request does not extend a full window. For an expired seat, join again with a fresh ticket. Never automatically resend a write whose outcome is unknown. Read the current state first.
+
+By default the direct socket identifies the source. Set `KELDRYON_TRUSTED_PROXY` only to the exact address of a controlled proxy that replaces `X-Forwarded-For` with a single client IP. From that proxy, missing, repeated or malformed values yield HTTP 400 `invalid_source`. Other peers' forwarding headers are ignored. Leave it unset when unrelated local clients share the proxy's source IP. Keep the listener private.
+
+After building, run `python3 -B tools/admission.py` with the [local PostgreSQL tools](../CONTRIBUTING.md). Expect `Admission OK`. The test uses synthetic requests, two workers, a separate game, contention for the last request and an expired window.

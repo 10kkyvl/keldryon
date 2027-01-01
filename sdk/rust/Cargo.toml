@@ -1,7 +1,7 @@
 [package]
 name = "keldryon-sdk"
 version = "0.4.0"
-description = "Blocking loopback RPC and guest room client for Keldryon"
+description = "Blocking HTTPS and loopback RPC and guest room client for Keldryon"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
@@ -10,4 +10,6 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tungstenite = "0.30"
-ureq = { version = "3.6.1", default-features = false }
+ureq = { version = "3.6.1", default-features = false, features = ["rustls"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+webpki-roots = "1"

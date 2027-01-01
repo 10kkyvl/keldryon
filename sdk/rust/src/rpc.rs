@@ -1,6 +1,6 @@
-use crate::{Error, Value, is_hex};
+use crate::{Error, Https, Value, is_hex};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub(crate) const TIMEOUT: Duration = Duration::from_secs(6);
 pub(crate) const MAX_SAFE: i64 = 9_007_199_254_740_991;
@@ -13,6 +13,7 @@ const CODES: &[&str] = &[
     "forbidden",
     "admin_disabled",
     "not_found",
+    "ticket_expired",
     "conflict",
     "object_limit",
     "too_large",
@@ -42,16 +43,28 @@ redact!(ServerClient);
 
 impl PublicClient {
     pub fn new(port: u16) -> Result<Self, Error> {
-        Ok(Self(Rpc::new(port, None)?))
+        Https::loopback(port)?.public()
+    }
+}
+
+impl Https {
+    pub fn public(&self) -> Result<PublicClient, Error> {
+        Ok(PublicClient(Rpc::new(self, None)))
     }
 }
 
 impl PlayerClient {
     pub fn new(port: u16, token: &str) -> Result<Self, Error> {
+        Https::loopback(port)?.player(token)
+    }
+}
+
+impl Https {
+    pub fn player(&self, token: &str) -> Result<PlayerClient, Error> {
         if !is_hex(token, 64) {
             return Err(Error::local("invalid_credentials"));
         }
-        Ok(Self(Rpc::new(port, Some(token))?))
+        Ok(PlayerClient(Rpc::new(self, Some(token))))
     }
 }
 
@@ -64,7 +77,7 @@ impl AdminClient {
         {
             return Err(Error::local("invalid_credentials"));
         }
-        Ok(Self(Rpc::new(port, Some(key))?))
+        Ok(AdminClient(Rpc::new(&Https::loopback(port)?, Some(key))))
     }
 }
 
@@ -73,24 +86,23 @@ impl ServerClient {
         if !token.strip_prefix("arena_").is_some_and(|v| is_hex(v, 64)) {
             return Err(Error::local("invalid_credentials"));
         }
-        Ok(Self(Rpc::new(port, Some(token))?))
+        Ok(ServerClient(Rpc::new(&Https::loopback(port)?, Some(token))))
     }
 }
 
 pub(crate) struct Rpc {
-    port: u16,
+    dest: Https,
+    pub(crate) deadline: Option<Instant>,
     token: Option<String>,
 }
 
 impl Rpc {
-    fn new(port: u16, token: Option<&str>) -> Result<Self, Error> {
-        if port == 0 {
-            return Err(Error::local("invalid_port"));
-        }
-        Ok(Self {
-            port,
+    fn new(dest: &Https, token: Option<&str>) -> Self {
+        Self {
+            dest: dest.clone(),
+            deadline: None,
             token: token.map(str::to_owned),
-        })
+        }
     }
 
     pub(crate) fn call<T: Serialize, R: DeserializeOwned + Serialize>(
@@ -108,7 +120,14 @@ impl Rpc {
         }
 
         let path = format!("/v1/rpc/{op}");
-        let (status, data) = post(self.port, &path, self.token.as_deref(), body, MAX_RESPONSE)?;
+        let (status, data) = post(
+            &self.dest,
+            &path,
+            self.token.as_deref(),
+            body,
+            MAX_RESPONSE,
+            self.deadline,
+        )?;
         decode(status, &data)
     }
 }
@@ -174,24 +193,33 @@ fn transport(status: u16, error: ureq::Error) -> Error {
 
 // A fresh agent per call prevents reuse of connections or state across roles.
 pub(crate) fn post(
-    port: u16,
+    dest: &Https,
     path: &str,
     token: Option<&str>,
     body: &[u8],
     limit: u64,
+    deadline: Option<Instant>,
 ) -> Result<(u16, Vec<u8>), Error> {
-    if port == 0 {
-        return Err(Error::local("invalid_port"));
+    let timeout = deadline.map_or(TIMEOUT, |d| d.saturating_duration_since(Instant::now()));
+    if timeout.is_zero() {
+        return Err(Error::local("timeout"));
     }
-    let agent = ureq::Agent::config_builder()
+    let mut builder = ureq::Agent::config_builder();
+    let scheme = if let Some(tls) = &dest.tls {
+        builder = builder.tls_config(tls.http.clone()).https_only(true);
+        "https"
+    } else {
+        "http"
+    };
+    let agent = builder
         .proxy(None)
         .max_redirects(0)
         .http_status_as_error(false)
-        .timeout_global(Some(TIMEOUT))
+        .timeout_global(Some(timeout))
         .max_response_header_size(16 * 1024)
         .build()
         .new_agent();
-    let mut req = agent.post(format!("http://127.0.0.1:{port}{path}"));
+    let mut req = agent.post(format!("{scheme}://{}{path}", dest.authority));
     if !body.is_empty() {
         req = req.header("Content-Type", "application/json");
     }

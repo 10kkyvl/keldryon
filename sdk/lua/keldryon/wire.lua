@@ -1,4 +1,4 @@
--- One exchange per IPv4 loopback connection. No URL, proxy, redirect or retry.
+-- One exchange per connection. No proxy, redirect or retry.
 local socket = require("socket")
 local wire = {}
 
@@ -29,6 +29,77 @@ end
 
 function wire.port(port)
     return type(port) == "number" and math.tointeger(port) and port >= 1 and port <= 65535
+end
+
+-- The handle is opaque. Callers cannot change the destination of an existing bearer.
+local secure = setmetatable({}, { __mode = "k" })
+
+function wire.destination(value)
+    return wire.port(value) or secure[value] ~= nil
+end
+
+local function address(origin)
+    if type(origin) ~= "string" then return end
+    local authority = origin:match("^https://([a-zA-Z0-9%.%-:]+)$")
+    if not authority then return end
+    local host, port = authority:match("^([^:]+):([0-9]+)$")
+    if host then
+        if not wire.port(tonumber(port)) or tostring(tonumber(port)) ~= port then return end
+    else
+        if authority:find(":") then return end
+        host, port = authority, 443
+    end
+    if #host > 253 then return end
+    local ip, count = host:match("^[0-9%.]+$") ~= nil, 0
+    for label in (host .. "."):gmatch("([^%.]*)%.") do
+        count = count + 1
+        if #label < 1 or #label > 63 or label:match("^%-") or label:match("%-$") then return end
+        if ip and (#label > 3 or tonumber(label) > 255 or tostring(tonumber(label)) ~= label) then return end
+    end
+    if ip and count ~= 4 then return end
+    local last = host:match("([^.]+)$")
+    if not ip and (last:match("^[0-9]+$") or last:match("^0[xX][0-9a-fA-F]*$")) then return end
+    return { authority = authority, host = host:lower(), port = tonumber(port), ip = ip }
+end
+
+function wire.https(origin, ca_file)
+    local dest = address(origin)
+    if not dest then wire.stop("invalid_origin") end
+    if type(ca_file) ~= "string" or ca_file == "" or ca_file:find("%z") then wire.stop("invalid_ca") end
+    dest.context = require("ssl").newcontext({
+        mode = "client", protocol = "any", verify = "peer", cafile = ca_file,
+        options = { "no_sslv2", "no_sslv3", "no_tlsv1", "no_tlsv1_1" },
+    })
+    if not dest.context then wire.stop("invalid_ca") end
+    local handle = {}
+    secure[handle] = dest
+    return handle
+end
+
+function wire.trusted(nodes)
+    if type(nodes) ~= "table" or next(nodes) == nil then wire.stop("invalid_input") end
+    local count = 0
+    for id, dest in next, nodes do
+        count = count + 1
+        if count > 128 or type(id) ~= "string" or id == "" then wire.stop("invalid_input") end
+        if not secure[dest] then wire.stop("invalid_origin") end
+    end
+end
+
+-- LuaSec verifies the chain. Require a matching subjectAltName before sending any HTTP bytes.
+local function matches(dest, certificate)
+    local names = require("openssl.x509").new(certificate:pem()):getSubjectAlt()
+    if not names then return false end
+    for kind, value in pairs(names) do
+        if dest.ip and kind == "IP" and value == dest.host then return true end
+        if not dest.ip and kind == "DNS" then
+            local name = value:lower()
+            if name == dest.host then return true end
+            local suffix = dest.host:match("^[^.]+(%.[^.]+%..+)$")
+            if suffix and name == "*" .. suffix then return true end
+        end
+    end
+    return false
 end
 
 function wire.deadline(seconds)
@@ -105,17 +176,34 @@ local function headers(self)
     return fields
 end
 
-function wire.exchange(port, deadline, path, token, body, upgrade_key)
+function wire.exchange(port, deadline, path, token, body, upgrade_key, after, match)
     local conn <close> = setmetatable({
         socket = assert(socket.tcp4()), deadline = deadline, budget = 16384,
     }, stream)
+    local dest = secure[port]
+    if not dest and not wire.port(port) then wire.stop("invalid_port") end
     remaining(conn)
-    check(conn, conn.socket:connect("127.0.0.1", port))
+    check(conn, conn.socket:connect(dest and dest.host or "127.0.0.1", dest and dest.port or port))
+    if dest then
+        conn.socket = check(conn, require("ssl").wrap(conn.socket, dest.context))
+        if not dest.ip then conn.socket:sni(dest.host) end
+        remaining(conn)
+        check(conn, conn.socket:dohandshake())
+        check(conn, matches(dest, conn.socket:getpeercertificate()))
+    end
     local request = {
         (upgrade_key and "GET " or "POST ") .. path .. " HTTP/1.1",
-        "Host: 127.0.0.1:" .. math.tointeger(port),
+        "Host: " .. (dest and dest.authority or "127.0.0.1:" .. math.tointeger(port)),
     }
-    if token then request[#request + 1] = "Authorization: Bearer " .. token end
+    if after ~= nil then
+        request[#request + 1] = "Authorization: Resume " .. token
+        request[#request + 1] = "X-Keldryon-After: " .. math.tointeger(after)
+    elseif token then
+        request[#request + 1] = "Authorization: Bearer " .. token
+    end
+    if match then
+        request[#request + 1] = "X-Keldryon-Match: " .. math.tointeger(match)
+    end
     if upgrade_key then
         request[#request + 1] = "Connection: Upgrade"
         request[#request + 1] = "Upgrade: websocket"
@@ -134,6 +222,8 @@ function wire.exchange(port, deadline, path, token, body, upgrade_key)
         return 101, fields, ws
     end
 
+    -- A standalone worker may reject an upgrade without a body.
+    if upgrade_key and path == "/arena" then return conn.status end
     -- Keldryon serves fixed-length HTTP bodies only.
     local length = tonumber((fields["content-length"] or ""):match("^%d+$"))
     local limit = path:sub(1, 8) == "/v1/rpc/" and 4 * 1024 * 1024 or 128

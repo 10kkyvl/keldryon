@@ -38,6 +38,43 @@ func (c *AdminClient) AdminAllocate(ctx context.Context, input AdminAllocateInpu
 	return call[AdminAllocateOutput](ctx, c.endpoint, "admin", "admin.allocate", input)
 }
 
+type AdminAssignInput struct {
+	MatchID     float64 `json:"match_id"`
+	Server      string  `json:"server"`
+	ServerToken string  `json:"server_token"`
+}
+
+type AdminAssignOutput struct {
+	Created      bool    `json:"created"`
+	FirstID      float64 `json:"first_id"`
+	FirstTicket  string  `json:"first_ticket"`
+	MatchID      float64 `json:"match_id"`
+	SecondID     float64 `json:"second_id"`
+	SecondTicket string  `json:"second_ticket"`
+}
+
+// AdminAssign calls admin.assign.
+func (c *AdminClient) AdminAssign(ctx context.Context, input AdminAssignInput) (AdminAssignOutput, error) {
+	return call[AdminAssignOutput](ctx, c.endpoint, "admin", "admin.assign", input)
+}
+
+type AdminAssignmentInput struct {
+	Action  string  `json:"action"`
+	MatchID float64 `json:"match_id"`
+	Server  string  `json:"server"`
+}
+
+type AdminAssignmentOutput struct {
+	ExpiresAt *float64 `json:"expires_at"`
+	State     string   `json:"state"`
+	WinnerID  *float64 `json:"winner_id"`
+}
+
+// AdminAssignment calls admin.assignment.
+func (c *AdminClient) AdminAssignment(ctx context.Context, input AdminAssignmentInput) (AdminAssignmentOutput, error) {
+	return call[AdminAssignmentOutput](ctx, c.endpoint, "admin", "admin.assignment", input)
+}
+
 type AdminAuditInput struct{}
 
 type AdminAuditOutputEvents struct {
@@ -131,6 +168,34 @@ type AdminIdentityProofOutput struct {
 // AdminIdentityProof calls admin.identity_proof.
 func (c *AdminClient) AdminIdentityProof(ctx context.Context, input AdminIdentityProofInput) (AdminIdentityProofOutput, error) {
 	return call[AdminIdentityProofOutput](ctx, c.endpoint, "admin", "admin.identity_proof", input)
+}
+
+type AdminIncidentsInput struct {
+	Action      *string  `json:"action,omitempty"`
+	After       *float64 `json:"after,omitempty"`
+	FromMs      *float64 `json:"from_ms,omitempty"`
+	OperationID *string  `json:"operation_id,omitempty"`
+	ToMs        *float64 `json:"to_ms,omitempty"`
+}
+
+type AdminIncidentsOutputEvents struct {
+	Action      string  `json:"action"`
+	CreatedAt   float64 `json:"created_at"`
+	ID          float64 `json:"id"`
+	OperationID string  `json:"operation_id"`
+	Outcome     string  `json:"outcome"`
+	Role        string  `json:"role"`
+	TargetRole  *string `json:"target_role"`
+}
+
+type AdminIncidentsOutput struct {
+	Events []AdminIncidentsOutputEvents `json:"events"`
+	Next   *float64                     `json:"next"`
+}
+
+// AdminIncidents calls admin.incidents.
+func (c *AdminClient) AdminIncidents(ctx context.Context, input AdminIncidentsInput) (AdminIncidentsOutput, error) {
+	return call[AdminIncidentsOutput](ctx, c.endpoint, "admin", "admin.incidents", input)
 }
 
 type AdminLimitInput struct {
@@ -1702,6 +1767,30 @@ func (c *PlayerClient) QueueJoin(ctx context.Context, input QueueJoinInput) (Que
 	return call[QueueJoinOutput](ctx, c.endpoint, "player", "queue.join", input)
 }
 
+type SeasonTopInput struct {
+	After *float64 `json:"after,omitempty"`
+	Limit *float64 `json:"limit,omitempty"`
+	Month *string  `json:"month,omitempty"`
+}
+
+type SeasonTopOutputItems struct {
+	AccountID float64 `json:"account_id"`
+	Rank      float64 `json:"rank"`
+	Score     float64 `json:"score"`
+}
+
+type SeasonTopOutput struct {
+	Closed   bool                   `json:"closed"`
+	EndsAt   string                 `json:"ends_at"`
+	Items    []SeasonTopOutputItems `json:"items"`
+	StartsAt string                 `json:"starts_at"`
+}
+
+// SeasonTop calls season.top.
+func (c *PlayerClient) SeasonTop(ctx context.Context, input SeasonTopInput) (SeasonTopOutput, error) {
+	return call[SeasonTopOutput](ctx, c.endpoint, "player", "season.top", input)
+}
+
 type ServerResultInput struct {
 	MatchID      float64 `json:"match_id"`
 	SimulationNS float64 `json:"simulation_ns"`
@@ -1729,6 +1818,303 @@ type ServerStartedOutput struct {
 // ServerStarted calls server.started.
 func (c *ServerClient) ServerStarted(ctx context.Context, input ServerStartedInput) (ServerStartedOutput, error) {
 	return call[ServerStartedOutput](ctx, c.endpoint, "server", "server.started", input)
+}
+
+type SpectatorGetInput struct {
+	MatchID float64 `json:"match_id"`
+}
+
+type SpectatorGetOutput struct {
+	Remaining float64 `json:"remaining"`
+	State     string  `json:"state"`
+	Version   float64 `json:"version"`
+}
+
+// SpectatorGet calls spectator.get.
+func (c *PlayerClient) SpectatorGet(ctx context.Context, input SpectatorGetInput) (SpectatorGetOutput, error) {
+	return call[SpectatorGetOutput](ctx, c.endpoint, "player", "spectator.get", input)
+}
+
+type SpectatorInviteInput struct {
+	MatchID  float64 `json:"match_id"`
+	PlayerID float64 `json:"player_id"`
+}
+
+type SpectatorInviteOutput struct {
+	ExpiresAt float64 `json:"expires_at"`
+}
+
+// SpectatorInvite calls spectator.invite.
+func (c *PlayerClient) SpectatorInvite(ctx context.Context, input SpectatorInviteInput) (SpectatorInviteOutput, error) {
+	return call[SpectatorInviteOutput](ctx, c.endpoint, "player", "spectator.invite", input)
+}
+
+type SpectatorRevokeInput struct {
+	MatchID  float64 `json:"match_id"`
+	PlayerID float64 `json:"player_id"`
+}
+
+type SpectatorRevokeOutput struct {
+	Revoked bool `json:"revoked"`
+}
+
+// SpectatorRevoke calls spectator.revoke.
+func (c *PlayerClient) SpectatorRevoke(ctx context.Context, input SpectatorRevokeInput) (SpectatorRevokeOutput, error) {
+	return call[SpectatorRevokeOutput](ctx, c.endpoint, "player", "spectator.revoke", input)
+}
+
+type TeamCancelInput struct {
+	QueueID float64 `json:"queue_id"`
+}
+
+type TeamCancelOutput struct {
+	Cancelled bool `json:"cancelled"`
+}
+
+// TeamCancel calls team.cancel.
+func (c *PlayerClient) TeamCancel(ctx context.Context, input TeamCancelInput) (TeamCancelOutput, error) {
+	return call[TeamCancelOutput](ctx, c.endpoint, "player", "team.cancel", input)
+}
+
+type TeamCurrentInput struct{}
+
+type TeamCurrentOutput struct {
+	ExpiresAt *float64 `json:"expires_at"`
+	MatchID   *float64 `json:"match_id"`
+	QueueID   *float64 `json:"queue_id"`
+	State     string   `json:"state"`
+}
+
+// TeamCurrent calls team.current.
+func (c *PlayerClient) TeamCurrent(ctx context.Context, input TeamCurrentInput) (TeamCurrentOutput, error) {
+	return call[TeamCurrentOutput](ctx, c.endpoint, "player", "team.current", input)
+}
+
+type TeamGetInput struct {
+	MatchID float64 `json:"match_id"`
+}
+
+type TeamGetOutputSeats struct {
+	AccountID float64 `json:"account_id"`
+	Ready     bool    `json:"ready"`
+	Team      float64 `json:"team"`
+}
+
+type TeamGetOutput struct {
+	Board      JSON                 `json:"board"`
+	ExpiresAt  *float64             `json:"expires_at"`
+	MatchID    float64              `json:"match_id"`
+	Region     string               `json:"region"`
+	Revision   float64              `json:"revision"`
+	Ruleset    string               `json:"ruleset"`
+	Seats      []TeamGetOutputSeats `json:"seats"`
+	State      string               `json:"state"`
+	Version    float64              `json:"version"`
+	WinnerTeam *float64             `json:"winner_team"`
+}
+
+// TeamGet calls team.get.
+func (c *PlayerClient) TeamGet(ctx context.Context, input TeamGetInput) (TeamGetOutput, error) {
+	return call[TeamGetOutput](ctx, c.endpoint, "player", "team.get", input)
+}
+
+type TeamHistoryInput struct {
+	Before *float64 `json:"before,omitempty"`
+	Limit  *float64 `json:"limit,omitempty"`
+}
+
+type TeamHistoryOutputItems struct {
+	MatchID    float64 `json:"match_id"`
+	Revision   float64 `json:"revision"`
+	Ruleset    string  `json:"ruleset"`
+	Team       float64 `json:"team"`
+	WinnerTeam float64 `json:"winner_team"`
+	Won        bool    `json:"won"`
+}
+
+type TeamHistoryOutput struct {
+	Items []TeamHistoryOutputItems `json:"items"`
+}
+
+// TeamHistory calls team.history.
+func (c *PlayerClient) TeamHistory(ctx context.Context, input TeamHistoryInput) (TeamHistoryOutput, error) {
+	return call[TeamHistoryOutput](ctx, c.endpoint, "player", "team.history", input)
+}
+
+type TeamJoinInput struct {
+	LatencyMs *float64 `json:"latency_ms,omitempty"`
+	PartyID   float64  `json:"party_id"`
+	Region    string   `json:"region"`
+	Revision  float64  `json:"revision"`
+}
+
+type TeamJoinOutput struct {
+	ExpiresAt *float64 `json:"expires_at"`
+	MatchID   *float64 `json:"match_id"`
+	QueueID   *float64 `json:"queue_id"`
+	State     string   `json:"state"`
+}
+
+// TeamJoin calls team.join.
+func (c *PlayerClient) TeamJoin(ctx context.Context, input TeamJoinInput) (TeamJoinOutput, error) {
+	return call[TeamJoinOutput](ctx, c.endpoint, "player", "team.join", input)
+}
+
+type TeamMoveInput struct {
+	Command JSON    `json:"command"`
+	MatchID float64 `json:"match_id"`
+	Version float64 `json:"version"`
+}
+
+type TeamMoveOutputSeats struct {
+	AccountID float64 `json:"account_id"`
+	Ready     bool    `json:"ready"`
+	Team      float64 `json:"team"`
+}
+
+type TeamMoveOutput struct {
+	Board      JSON                  `json:"board"`
+	ExpiresAt  *float64              `json:"expires_at"`
+	MatchID    float64               `json:"match_id"`
+	Region     string                `json:"region"`
+	Revision   float64               `json:"revision"`
+	Ruleset    string                `json:"ruleset"`
+	Seats      []TeamMoveOutputSeats `json:"seats"`
+	State      string                `json:"state"`
+	Version    float64               `json:"version"`
+	WinnerTeam *float64              `json:"winner_team"`
+}
+
+// TeamMove calls team.move.
+func (c *PlayerClient) TeamMove(ctx context.Context, input TeamMoveInput) (TeamMoveOutput, error) {
+	return call[TeamMoveOutput](ctx, c.endpoint, "player", "team.move", input)
+}
+
+type TeamReadyInput struct {
+	Accept  bool    `json:"accept"`
+	MatchID float64 `json:"match_id"`
+	Region  *string `json:"region,omitempty"`
+}
+
+type TeamReadyOutputSeats struct {
+	AccountID float64 `json:"account_id"`
+	Ready     bool    `json:"ready"`
+	Team      float64 `json:"team"`
+}
+
+type TeamReadyOutput struct {
+	Board      JSON                   `json:"board"`
+	ExpiresAt  *float64               `json:"expires_at"`
+	MatchID    float64                `json:"match_id"`
+	Region     string                 `json:"region"`
+	Revision   float64                `json:"revision"`
+	Ruleset    string                 `json:"ruleset"`
+	Seats      []TeamReadyOutputSeats `json:"seats"`
+	State      string                 `json:"state"`
+	Version    float64                `json:"version"`
+	WinnerTeam *float64               `json:"winner_team"`
+}
+
+// TeamReady calls team.ready.
+func (c *PlayerClient) TeamReady(ctx context.Context, input TeamReadyInput) (TeamReadyOutput, error) {
+	return call[TeamReadyOutput](ctx, c.endpoint, "player", "team.ready", input)
+}
+
+type TournamentCreateInput struct {
+	Region string `json:"region"`
+}
+
+type TournamentCreateOutput struct {
+	TournamentID float64 `json:"tournament_id"`
+}
+
+// TournamentCreate calls tournament.create.
+func (c *PlayerClient) TournamentCreate(ctx context.Context, input TournamentCreateInput) (TournamentCreateOutput, error) {
+	return call[TournamentCreateOutput](ctx, c.endpoint, "player", "tournament.create", input)
+}
+
+type TournamentGetInput struct {
+	TournamentID float64 `json:"tournament_id"`
+}
+
+type TournamentGetOutputSlots struct {
+	ExpiresAt *float64 `json:"expires_at"`
+	FirstID   *float64 `json:"first_id"`
+	MatchID   *float64 `json:"match_id"`
+	SecondID  *float64 `json:"second_id"`
+	Slot      float64  `json:"slot"`
+	State     string   `json:"state"`
+	WinnerID  *float64 `json:"winner_id"`
+}
+
+type TournamentGetOutput struct {
+	OwnerID      float64                    `json:"owner_id"`
+	Players      []float64                  `json:"players"`
+	Region       string                     `json:"region"`
+	Slots        []TournamentGetOutputSlots `json:"slots"`
+	State        string                     `json:"state"`
+	TournamentID float64                    `json:"tournament_id"`
+	WinnerID     *float64                   `json:"winner_id"`
+}
+
+// TournamentGet calls tournament.get.
+func (c *PlayerClient) TournamentGet(ctx context.Context, input TournamentGetInput) (TournamentGetOutput, error) {
+	return call[TournamentGetOutput](ctx, c.endpoint, "player", "tournament.get", input)
+}
+
+type TournamentJoinInput struct {
+	TournamentID float64 `json:"tournament_id"`
+}
+
+type TournamentJoinOutput struct {
+	TournamentID float64 `json:"tournament_id"`
+}
+
+// TournamentJoin calls tournament.join.
+func (c *PlayerClient) TournamentJoin(ctx context.Context, input TournamentJoinInput) (TournamentJoinOutput, error) {
+	return call[TournamentJoinOutput](ctx, c.endpoint, "player", "tournament.join", input)
+}
+
+type TournamentPlayInput struct {
+	Slot         float64 `json:"slot"`
+	TournamentID float64 `json:"tournament_id"`
+}
+
+type TournamentPlayOutput struct {
+	MatchID float64 `json:"match_id"`
+}
+
+// TournamentPlay calls tournament.play.
+func (c *PlayerClient) TournamentPlay(ctx context.Context, input TournamentPlayInput) (TournamentPlayOutput, error) {
+	return call[TournamentPlayOutput](ctx, c.endpoint, "player", "tournament.play", input)
+}
+
+type TournamentResultInput struct {
+	MatchID      float64 `json:"match_id"`
+	Slot         float64 `json:"slot"`
+	TournamentID float64 `json:"tournament_id"`
+}
+
+type TournamentResultOutput struct {
+	WinnerID float64 `json:"winner_id"`
+}
+
+// TournamentResult calls tournament.result.
+func (c *PlayerClient) TournamentResult(ctx context.Context, input TournamentResultInput) (TournamentResultOutput, error) {
+	return call[TournamentResultOutput](ctx, c.endpoint, "player", "tournament.result", input)
+}
+
+type TournamentStartInput struct {
+	TournamentID float64 `json:"tournament_id"`
+}
+
+type TournamentStartOutput struct {
+	TournamentID float64 `json:"tournament_id"`
+}
+
+// TournamentStart calls tournament.start.
+func (c *PlayerClient) TournamentStart(ctx context.Context, input TournamentStartInput) (TournamentStartOutput, error) {
+	return call[TournamentStartOutput](ctx, c.endpoint, "player", "tournament.start", input)
 }
 
 type WalletGetInput struct{}

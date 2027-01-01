@@ -44,13 +44,14 @@ fn check(id: i64) -> Result<(), ApiError> {
         .ok_or_else(ApiError::bad)
 }
 
-async fn lock(tx: &Transaction<'_>) -> Result<(), ApiError> {
+pub(super) async fn lock(tx: &Transaction<'_>) -> Result<(), ApiError> {
     tx.batch_execute("SELECT pg_advisory_xact_lock(384271,8)")
         .await?;
     Ok(())
 }
 
 async fn invalidate(tx: &Transaction<'_>, id: i64) -> Result<(), ApiError> {
+    super::team::withdraw(tx, id).await?;
     tx.execute(
         "UPDATE keldryon.parties SET revision=revision+1 WHERE id=$1",
         &[&id],
@@ -348,6 +349,9 @@ pub(super) async fn handle(tx: &Transaction<'_>, actor: i64, op: &str, input: Va
                 .ok_or_else(ApiError::conflict)?;
             if row.try_get::<_, bool>(0)? == ready {
                 return Ok(json!({"changed":false}));
+            }
+            if !ready {
+                super::team::withdraw(tx, party_id).await?;
             }
             tx.execute(
                 "UPDATE keldryon.party_members SET confirmed=$2 WHERE account_id=$1",

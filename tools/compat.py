@@ -146,6 +146,7 @@ def controls():
             "LICENSE",
             "sdk/client.gd",
             "sdk/guest.gd",
+            "sdk/arena.gd",
             "sdk/rotation.gd",
             "sdk/generate.py",
             "sdk/godot.py",

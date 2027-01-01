@@ -32,7 +32,7 @@ try {
   }
   const button = (name) => page.getByRole('button', { name, exact: true });
   const example = page.locator('.sample .snippet pre code').first();
-  const choose = (name) => page.locator('.sample').getByRole('button', { name, exact: true }).click();
+  const choose = (name) => page.locator('.sample').first().getByRole('button', { name, exact: true }).click();
   const colours = (code) =>
     code.evaluate((el) =>
       [...new Set(Array.from(el.querySelectorAll('span'), (s) => getComputedStyle(s).color))].sort()
@@ -166,8 +166,8 @@ try {
   await button('Все руководства').click();
   await page.locator('aside').getByText('Первое сохранение', { exact: true }).click();
   await lang('ru', '/ru/docs/clients/');
-  await page.locator('.sample button[aria-pressed="true"]').getByText('Lua').waitFor();
-  const sample = page.locator('.sample .snippet').last();
+  await page.locator('#example .sample button[aria-pressed="true"]').getByText('Lua').waitFor();
+  const sample = page.locator('#example .sample .snippet').last();
   const languages = ['Lua', 'TypeScript', 'Go', 'Rust', 'Godot'];
   for (const [mode, name] of [
     ['SDK', 'profile'],
@@ -200,7 +200,7 @@ try {
     ['Go', 'profile.go'],
     ['Rust', 'rust/src/main.rs']
   ]) {
-    await page.locator('.sample').getByRole('button', { name: label, exact: true }).click();
+    await page.locator('#example .sample').getByRole('button', { name: label, exact: true }).click();
     const code = readFileSync('../examples/http/' + file, 'utf8').trimEnd();
     assert.equal(await sample.locator('code').textContent(), code);
     await sample.locator('button').click();
@@ -246,11 +246,56 @@ try {
     '/ru/docs/clients/',
     '/ru/changes/',
     '/ru/api/server.result/',
+    '/ru/docs/custom-rules/',
+    '/docs/team-game/',
+    '/ru/api/team.join/',
+    '/api/team.move/',
     '/api/server.result/',
     '/skills/',
     '/changes/'
   ]) {
     await open(url);
+  }
+  for (const lang of ['', '/ru']) {
+    await open(lang + '/docs/protocol/#exercise');
+    const exercise = page.locator('#exercise');
+    assert.equal(await exercise.locator('h2').innerText(), lang ? 'Возврат в комнату' : 'Rejoin a room');
+    for (const [label, file] of [
+      ['Lua', 'lua/examples/resume.lua'],
+      ['Go', 'go/examples/resume/main.go'],
+      ['Rust', 'rust/examples/resume.rs'],
+      ['TypeScript', 'examples/resume.mts'],
+      ['Godot', 'examples/resume.gd']
+    ]) {
+      await exercise.getByRole('button', { name: label, exact: true }).click();
+      assert((await exercise.innerText()).includes(lang ? 'Без базы данных' : 'No database'));
+      const code = exercise.locator('pre code');
+      assert((await code.first().textContent()).includes('--resume'));
+      assert.equal(await code.last().textContent(), readFileSync('../sdk/' + file, 'utf8').trimEnd());
+    }
+  }
+  for (const lang of ['', '/ru']) {
+    for (const [route, mode, runner] of [
+      ['arena', 'arena', 'arena_clients.py'],
+      ['gateway', 'edge', 'edge.py --engine godot --only'],
+      ['clients', 'session', 'player_session.py']
+    ]) {
+      await open(lang + '/docs/' + route + '/#exercise');
+      const exercise = page.locator('#exercise');
+      for (const [label, id, file] of [
+        ['Lua', 'lua', 'lua/examples/' + mode + '.lua'],
+        ['Go', 'go', 'go/examples/' + mode + '/main.go'],
+        ['Rust', 'rust', 'rust/examples/' + mode + '.rs'],
+        ['TypeScript', 'ts', 'examples/' + mode + '.mts'],
+        ['Godot', 'godot', 'examples/' + mode + '.gd']
+      ]) {
+        await exercise.getByRole('button', { name: label, exact: true }).click();
+        const code = exercise.locator('pre code');
+        assert((await code.first().textContent()).includes(runner + ' ' + id));
+        assert.equal(await code.last().textContent(), readFileSync('../sdk/' + file, 'utf8').trimEnd());
+        assert((await exercise.innerText()).includes(lang ? 'Тестовая база' : 'Disposable database'));
+      }
+    }
   }
   for (const [route, name] of [
     ['auth', 'rotation'],
@@ -278,7 +323,7 @@ try {
   await button('Меню').click();
   await page.locator('nav').getByText('Примеры', { exact: true }).click();
   await lang('ru', '/ru/docs/clients/#example');
-  await page.locator('.sample').getByRole('button', { name: 'Go', exact: true }).click();
+  await page.locator('#example .sample').getByRole('button', { name: 'Go', exact: true }).click();
   assert((await sample.innerText()).includes('package main'));
   assert.deepEqual(errors, []);
   console.log(

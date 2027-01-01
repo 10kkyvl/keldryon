@@ -28,6 +28,22 @@ struct Assignment {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Launch {
+    match_id: i64,
+    server: String,
+    server_token: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Control {
+    match_id: i64,
+    server: String,
+    action: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Outcome {
     match_id: i64,
     winner_id: i64,
@@ -48,7 +64,8 @@ pub(super) async fn check_versions(tx: &Transaction<'_>) -> Result<(), ApiError>
         .query(
             "SELECT ruleset, revision FROM keldryon.rule_defaults UNION
          SELECT r.ruleset,r.revision FROM keldryon.matches m
-         LEFT JOIN keldryon.match_rules r USING(match_id) WHERE m.deadline > statement_timestamp()",
+         LEFT JOIN keldryon.match_rules r USING(match_id) WHERE m.deadline > statement_timestamp()
+           AND NOT EXISTS (SELECT FROM keldryon.team_games t WHERE t.match_id=m.match_id)",
             &[],
         )
         .await?;
@@ -107,14 +124,99 @@ fn ticket() -> Result<String, ApiError> {
     Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
 }
 
+// Inspecting an uncertain outcome never acquires another slot or discloses a ticket.
+// The game lock also orders cancellation against the worker's startup acknowledgement.
+async fn control(tx: &Transaction<'_>, input: Value, node: &str) -> ApiResult {
+    let Control {
+        match_id: id,
+        server,
+        action,
+    } = decode(input)?;
+    check(id)?;
+    if !cluster::valid_region(&server) || !matches!(action.as_str(), "inspect" | "cancel") {
+        return Err(ApiError::bad());
+    }
+    game::lock(tx).await?;
+    let row = tx
+        .query_opt(
+            "SELECT first_id, winner_id, (extract(epoch FROM deadline)*1000)::bigint,
+            d.server, CASE
+                WHEN state='finished' THEN 'finished'
+                WHEN d.cancelled_at IS NOT NULL THEN 'cancelled'
+                WHEN state<>'playing' THEN state
+                WHEN NOT dispatched THEN 'available'
+                WHEN d.match_id IS NULL THEN 'unavailable'
+                WHEN started_at IS NOT NULL THEN 'started'
+                ELSE 'pending' END
+         FROM keldryon.match_state JOIN keldryon.match_rules USING(match_id)
+         LEFT JOIN keldryon.arena_dispatch d USING(match_id)
+         WHERE match_id=$1 AND ruleset='arena'",
+            &[&id],
+        )
+        .await?
+        .ok_or_else(ApiError::missing)?;
+    if row
+        .try_get::<_, Option<&str>>(3)?
+        .is_some_and(|s| s != server)
+    {
+        return Err(ApiError::conflict());
+    }
+    let mut state: &str = row.try_get(4)?;
+    if action == "cancel" && state != "cancelled" {
+        if state != "pending" {
+            return Err(ApiError::conflict());
+        }
+        let epoch = lease::acquire(tx, row.try_get(0)?, id, node).await?;
+        tx.query_opt(
+            "UPDATE keldryon.arena_dispatch SET first_ticket=NULL,second_ticket=NULL,
+            cancelled_at=statement_timestamp() WHERE match_id=$1 AND started_at IS NULL
+            AND cancelled_at IS NULL RETURNING match_id",
+            &[&id],
+        )
+        .await?
+        .ok_or_else(ApiError::conflict)?;
+        tx.query_opt(
+            "UPDATE keldryon.matches SET deadline=date_trunc('milliseconds',statement_timestamp())
+            WHERE match_id=$1 AND deadline>statement_timestamp() RETURNING match_id",
+            &[&id],
+        )
+        .await?
+        .ok_or_else(ApiError::conflict)?;
+        lease::verify(tx, id, node, epoch).await?;
+        state = "cancelled";
+    }
+    let expires = if state == "cancelled" {
+        None
+    } else {
+        row.try_get::<_, Option<i64>>(2)?
+    };
+    Ok(json!({"state":state, "expires_at":expires,"winner_id":row.try_get::<_,Option<i64>>(1)?}))
+}
+
 pub(super) async fn manage(tx: &Transaction<'_>, op: &str, input: Value, node: &str) -> ApiResult {
     if op == "admin.rule" {
         return policy(tx, decode(input)?).await;
     }
-    let Assignment {
-        match_id: id,
-        server,
-    } = decode(input)?;
+    if op == "admin.assignment" {
+        return control(tx, input, node).await;
+    }
+    let replayable = op == "admin.assign";
+    let (id, server, token) = if replayable {
+        let Launch {
+            match_id,
+            server,
+            server_token,
+        } = decode(input)?;
+        if !server_token.strip_prefix("arena_").is_some_and(|key| {
+            key.len() == 64 && key.bytes().all(|c| matches!(c,b'0'..=b'9'|b'a'..=b'f'))
+        }) {
+            return Err(ApiError::bad());
+        }
+        (match_id, server, server_token)
+    } else {
+        let Assignment { match_id, server } = decode(input)?;
+        (match_id, server, format!("arena_{}", auth::credential()?))
+    };
     check(id)?;
     if !cluster::valid_region(&server) {
         return Err(ApiError::bad());
@@ -132,8 +234,25 @@ pub(super) async fn manage(tx: &Transaction<'_>, op: &str, input: Value, node: &
     let first: i64 = pair.try_get(0)?;
     let second: i64 = pair.try_get(1)?;
     let epoch = lease::acquire(tx, first, id, node).await?;
-    let token = format!("arena_{}", auth::credential()?);
     let digest = Sha256::digest(&token).to_vec();
+    if replayable
+        && let Some(previous) = tx
+            .query_opt(
+                "SELECT first_ticket, second_ticket FROM keldryon.arena_dispatch
+         JOIN keldryon.match_state USING(match_id)
+         WHERE match_id=$1 AND server=$2 AND key_hash=$3 AND replayable
+           AND started_at IS NULL AND cancelled_at IS NULL AND state='playing'
+           AND issued_at + interval '10 seconds' > statement_timestamp()
+           AND first_ticket IS NOT NULL AND second_ticket IS NOT NULL FOR UPDATE OF arena_dispatch",
+                &[&id, &server, &digest],
+            )
+            .await?
+    {
+        lease::verify(tx, id, node, epoch).await?;
+        return Ok(json!({"match_id":id,"first_id":first,"second_id":second,
+           "first_ticket":previous.try_get::<_,&str>(0)?,"second_ticket":previous.try_get::<_,&str>(1)?,
+           "created":false}));
+    }
     let a = ticket()?;
     let b = ticket()?;
     tx.query_opt(
@@ -144,24 +263,28 @@ pub(super) async fn manage(tx: &Transaction<'_>, op: &str, input: Value, node: &
     .await?
     .ok_or_else(ApiError::conflict)?;
     tx.query_opt(
-        "INSERT INTO keldryon.arena_dispatch(match_id,server,key_hash,first_ticket,second_ticket)
-        SELECT match_id,$2,$3,$4,$5 FROM keldryon.match_state WHERE match_id=$1 AND state='playing'
+        "INSERT INTO keldryon.arena_dispatch(match_id,server,key_hash,first_ticket,second_ticket,replayable)
+        SELECT match_id,$2,$3,$4,$5,$6 FROM keldryon.match_state WHERE match_id=$1 AND state='playing'
         ON CONFLICT DO NOTHING RETURNING 1",
-        &[&id, &server, &digest, &a, &b],
+        &[&id, &server, &digest, &a, &b,&replayable],
     )
     .await?
     .ok_or_else(ApiError::conflict)?;
     lease::verify(tx, id, node, epoch).await?;
-    Ok(
-        json!({"match_id":id,"first_id":first,"second_id":second,"first_ticket":a,"second_ticket":b,"server_token":token}),
-    )
+    let mut receipt = json!({"match_id":id,"first_id":first,"second_id":second,"first_ticket":a,"second_ticket":b});
+    if replayable {
+        receipt["created"] = json!(true);
+    } else {
+        receipt["server_token"] = json!(token);
+    }
+    Ok(receipt)
 }
 
 pub(super) async fn player(tx: &Transaction<'_>, actor: i64, op: &str, input: Value) -> ApiResult {
     let Key { match_id: id } = decode(input)?;
     check(id)?;
     if op == "match.revision" {
-        let r=tx.query_opt("SELECT r.ruleset,r.revision FROM keldryon.matches m LEFT JOIN keldryon.match_rules r USING(match_id)
+        let r=tx.query_opt("SELECT r.ruleset,r.revision FROM keldryon.matches m JOIN keldryon.match_rules r USING(match_id)
             WHERE m.match_id=$1 AND $2 IN (first_id,second_id)", &[&id,&actor]).await?.ok_or_else(ApiError::missing)?;
         return Ok(json!({"ruleset":r.try_get::<_,&str>(0)?,"revision":r.try_get::<_,i32>(1)?}));
     }
@@ -169,14 +292,18 @@ pub(super) async fn player(tx: &Transaction<'_>, actor: i64, op: &str, input: Va
     // The actual WebSocket admission consumes it exactly once.
     let r = tx
         .query_opt(
-            "SELECT server, CASE WHEN first_id=$2 THEN first_ticket ELSE second_ticket END
+            "SELECT server, CASE WHEN first_id=$2 THEN first_ticket ELSE second_ticket END,
+            d.issued_at+interval '10 seconds'<=statement_timestamp()
         FROM keldryon.arena_dispatch d JOIN keldryon.match_state USING(match_id)
         WHERE match_id=$1 AND $2 IN (first_id,second_id) AND state='playing'
-        AND started_at IS NOT NULL AND d.issued_at+interval '10 seconds'>statement_timestamp()",
+        AND started_at IS NOT NULL",
             &[&id, &actor],
         )
         .await?
         .ok_or_else(ApiError::missing)?;
+    if r.try_get::<_, bool>(2)? {
+        return Err(ApiError::new(404, "ticket_expired"));
+    }
     Ok(json!({"server":r.try_get::<_,&str>(0)?,"ticket":r.try_get::<_,&str>(1)?}))
 }
 
@@ -277,6 +404,10 @@ impl super::Api {
                         SELECT match_id FROM keldryon.arena_dispatch
                         WHERE first_ticket IS NOT NULL AND issued_at<=statement_timestamp()-interval '10 seconds'
                         ORDER BY issued_at LIMIT 128 FOR UPDATE SKIP LOCKED);
+                     DELETE FROM keldryon.request_windows WHERE subject IN (
+                        SELECT subject FROM keldryon.request_windows
+                        WHERE expires_at<=statement_timestamp()
+                        ORDER BY expires_at LIMIT 256 FOR UPDATE SKIP LOCKED);
                      DELETE FROM keldryon.arena_dispatch WHERE match_id IN (
                         SELECT match_id FROM keldryon.arena_dispatch
                         WHERE issued_at<=statement_timestamp()-interval '1 hour'

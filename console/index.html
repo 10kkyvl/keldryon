@@ -101,6 +101,7 @@
       <div class="tabs">
         <button id="playersTab" aria-pressed="true" aria-controls="players">Players</button>
         <button id="auditTab" aria-pressed="false" aria-controls="audit">Audit log</button>
+        <button id="incidentsTab" aria-pressed="false" aria-controls="incidents" hidden>Incidents</button>
         <button id="budgetTab" aria-pressed="false" aria-controls="budget">Budget</button>
         <button id="reportsTab" aria-pressed="false" aria-controls="reports" hidden>Reports</button>
         <button id="staffTab" aria-pressed="false" aria-controls="staff" hidden>Staff</button>
@@ -126,18 +127,54 @@
         </div>
       </section>
       <section id="audit" aria-labelledby="auditTab" hidden>
-        <p>Latest 50 admin events, newest first.</p>
+        <p>Latest 50 player access and session changes, newest first.</p>
         <table aria-label="Audit log">
           <thead><tr><th>Action</th><th>Account</th><th>Sessions revoked</th><th>Time</th></tr></thead>
           <tbody id="events"></tbody>
         </table>
         <p id="noEvents" class="empty" hidden>No events yet.</p>
       </section>
+      <section id="incidents" aria-labelledby="incidentsTab" hidden>
+        <p>Newest events first. Choose an operation ID to see the attempt and its outcome together.</p>
+        <form id="incidentFilter" autocomplete="off">
+          <label>Action
+            <select id="incidentAction">
+              <option value="">All actions</option>
+              <option>admin.access</option><option>admin.revoke</option>
+              <option>admin.grant</option><option>admin.revoke_staff</option>
+              <option>admin.drain</option>
+              <option>admin.limit</option><option>admin.reserve</option>
+              <option>admin.allocate</option><option>admin.assign</option><option>admin.assignment</option>
+              <option>admin.identity_proof</option>
+            </select>
+          </label>
+          <label>Operation ID
+            <input id="operationId" spellcheck="false" maxlength="36" placeholder="All operations">
+          </label>
+          <label>From (local time)<input type="datetime-local" step="0.001" id="incidentFrom"></label>
+          <label>Through (local time)<input type="datetime-local" step="0.001" id="incidentTo"></label>
+          <div class="bar">
+            <button class="primary">Apply filters</button>
+            <button type="button" id="clearIncidents">Clear</button>
+          </div>
+        </form>
+        <table aria-label="Incident history">
+          <thead><tr><th>Operation ID</th><th>Time (UTC)</th><th>Action</th><th>Role</th><th>Outcome</th></tr></thead>
+          <tbody id="incidentRows"></tbody>
+        </table>
+        <div class="bar pages">
+          <small id="incidentPage" role="status"></small>
+          <button id="exportIncidents" disabled>Export page as JSON</button>
+          <button id="prevIncidents" disabled>Previous</button>
+          <button id="nextIncidents" disabled>Next</button>
+        </div>
+      </section>
       <section id="staff" aria-labelledby="staffTab" hidden>
-        <p>Support can read player and budget summaries. Operators can also revoke sessions and review reports.</p>
+        <p>Support can read player and budget summaries. Operators can also revoke sessions, review reports and export incident history. Service tokens work only for their assigned tasks.</p>
         <form class="bar" id="grant">
           <label for="grantRole">Role</label>
-          <select id="grantRole"><option value="support">Support</option><option value="operator">Operator</option></select>
+          <select id="grantRole"><option value="support">Support</option><option value="operator">Operator</option>
+            <option value="dispatcher">Match dispatcher</option><option value="identity">Studio sign-in</option></select>
           <button class="primary">Issue token</button>
         </form>
         <table aria-label="Active staff tokens">

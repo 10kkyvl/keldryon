@@ -71,3 +71,22 @@ async function room(port: number) {
   }
   await guest.close();
 }
+
+import { openArena, openActiveArena } from "./arena.ts";
+
+async function race(port: number, token: string, match: number) {
+  const seat = await playerClient(port, token).arena.ticket({ match_id: match });
+  const worker = await openArena(match, seat, new Map([["local", port]]));
+  worker.send(true);
+  // @ts-expect-error Guest commands cannot be sent to a race
+  worker.send({ op: "leave" });
+  // @ts-expect-error An allocated worker does not accept command numbers
+  worker.send(true, 1);
+  const active = await openActiveArena(port, token, match);
+  const state = await active.next();
+  if (state.ready) active.send(true, state.accepted[state.seat] + 1);
+  // @ts-expect-error Resumable Arena commands require a sequence number
+  active.send(false);
+  worker.close();
+  active.close();
+}

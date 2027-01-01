@@ -30,10 +30,14 @@ func (c Credentials) valid() bool {
 // if the proposed secret was activated. On failure reload the last durable
 // record. If Next is set, call ResumeRotation instead of beginning again.
 func RotateSecret(ctx context.Context, port int, current Credentials, save SaveCredentials) (Credentials, bool, error) {
+	return loopback(port).RotateSecret(ctx, current, save)
+}
+
+func (h *HTTPS) RotateSecret(ctx context.Context, current Credentials, save SaveCredentials) (Credentials, bool, error) {
 	if !current.valid() || current.Next != "" || save == nil {
 		return Credentials{}, false, failure(0, "invalid_input")
 	}
-	player, err := NewPlayer(port, current.Token)
+	player, err := h.NewPlayer(current.Token)
 	if err != nil {
 		return Credentials{}, false, err
 	}
@@ -51,7 +55,7 @@ func RotateSecret(ctx context.Context, port int, current Credentials, save SaveC
 	if save(current) != nil {
 		return Credentials{}, false, failure(0, "storage")
 	}
-	return ResumeRotation(ctx, port, current, save)
+	return h.ResumeRotation(ctx, current, save)
 }
 
 func unauthorized(err error) bool {
@@ -63,11 +67,15 @@ func unauthorized(err error) bool {
 // it tries login with the proposed secret, then the old one. A transport error
 // stops recovery because a successful confirmation or login may have committed.
 func ResumeRotation(ctx context.Context, port int, pending Credentials, save SaveCredentials) (Credentials, bool, error) {
+	return loopback(port).ResumeRotation(ctx, pending, save)
+}
+
+func (h *HTTPS) ResumeRotation(ctx context.Context, pending Credentials, save SaveCredentials) (Credentials, bool, error) {
 	if !pending.valid() || !playerToken.MatchString(pending.Next) ||
 		pending.Next == pending.Secret || save == nil {
 		return Credentials{}, false, failure(0, "invalid_input")
 	}
-	player, err := NewPlayer(port, pending.Token)
+	player, err := h.NewPlayer(pending.Token)
 	if err != nil {
 		return Credentials{}, false, err
 	}
@@ -75,7 +83,7 @@ func ResumeRotation(ctx context.Context, port int, pending Credentials, save Sav
 	session := AuthLoginOutput(reply)
 	secret := pending.Next
 	if unauthorized(err) {
-		public, openErr := NewPublic(port)
+		public, openErr := h.NewPublic()
 		if openErr != nil {
 			return Credentials{}, false, openErr
 		}

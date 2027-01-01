@@ -37,13 +37,16 @@ def dump(run, archive, source):
             "--format=custom",
             "--schema=keldryon",
             "--exclude-table-data=keldryon.sessions",
+            "--exclude-table-data=keldryon.spectator_invites",
             "--exclude-table-data=keldryon.match_leases",
             "--exclude-table-data=keldryon.cluster_nodes",
             "--exclude-table-data=keldryon.secret_rotations",
             "--exclude-table-data=keldryon.studio_identity_proofs",
             "--exclude-table-data=keldryon.arena_dispatch",
+            "--exclude-table-data=keldryon.request_windows",
             "--exclude-table-data=keldryon.staff",
             "--exclude-table-data=keldryon.parties",
+            "--exclude-table-data=keldryon.team_queue",
             "--exclude-table-data=keldryon.party_members",
             "--exclude-table-data=keldryon.party_invites",
             "--exclude-table-data=keldryon.test_identity_proofs",
@@ -111,6 +114,19 @@ def restore(run, archive, target, admin):
         raise UnverifiedRestore
 
 
+def require_local_compose():
+    endpoint = subprocess.check_output(
+        ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+    )
+    postgres.require(
+        endpoint.startswith(b"unix://")
+        and os.environ.get("DOCKER_HOST", "unix://").startswith("unix://"),
+        "Use a local Docker Unix socket",
+    )
+
+
 def compose(tool, *args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL):
     return subprocess.run(
         [
@@ -146,16 +162,26 @@ def local_clients(folder, root, env):
             # Let it open the private file itself. Compose uses a pipe instead.
             args = (*args, "--file", str(Path(stdout.name).resolve()))
             stdout = subprocess.DEVNULL
-        return subprocess.run(
+        # A catalog can be readable even when pg_restore cannot decompress
+        # its data. Report that before creating the temporary database.
+        catalog = tool == "pg_restore" and args == ("--list",)
+        result = subprocess.run(
             [folder / tool, *args],
             cwd=root,
             env=env,
             stdin=stdin,
             stdout=stdout,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE if catalog else subprocess.DEVNULL,
             check=True,
             timeout=20,
-        ).stdout
+        )
+        if catalog:
+            postgres.require(
+                b"does not support compression" not in result.stderr,
+                "Use pg_restore with archive compression support. "
+                "For Compose dumps choose PostgreSQL 16 with zlib in KELDRYON_PG_BIN.",
+            )
+        return result.stdout
 
     def sql(name, statement, user=ROLE):
         return run(
@@ -202,12 +228,18 @@ def drill(folder, root, env):
             VALUES (sha256('a'::bytea),sha256('b'::bytea),1);
         INSERT INTO keldryon.cluster_nodes(name,region,slots,node,expires_at)
             VALUES ('a','east',2,repeat('b',32),statement_timestamp()+interval '3 seconds');
-        INSERT INTO keldryon.accounts(name) VALUES ('second');
+        INSERT INTO keldryon.accounts(name) VALUES ('second'), ('spectator');
         INSERT INTO keldryon.matches(first_id,second_id,turn_seconds,first_ready,second_ready,winner_id,remaining,deadline)
             VALUES (1,2,60,true,true,1,0,NULL);
         INSERT INTO keldryon.match_rules(match_id,ruleset) VALUES(1,'arena');
         INSERT INTO keldryon.arena_dispatch(match_id,server,key_hash) VALUES (1,'worker',sha256('worker'::bytea));
         INSERT INTO keldryon.arena_results VALUES (1,1,10,1000);
+        INSERT INTO keldryon.sessions(account_id,token_hash) VALUES (3,sha256('viewer'::bytea));
+        INSERT INTO keldryon.spectator_invites(match_id,account_id,session_id)
+            SELECT 1,account_id,id FROM keldryon.sessions WHERE account_id=3;
+        INSERT INTO keldryon.incidents(operation_id,action,role,created_at,outcome)
+            VALUES (gen_random_uuid(),'admin.drain','owner',1,'attempt');
+        SELECT keldryon.take_request(1,240);
         INSERT INTO keldryon.parties(leader_id,capacity) VALUES (1,2);
         INSERT INTO keldryon.party_members(party_id,account_id) VALUES (1,1)
     """,
@@ -251,6 +283,9 @@ def drill(folder, root, env):
         "secret_rotations",
         "studio_identity_proofs",
         "arena_dispatch",
+        "request_windows",
+        "spectator_invites",
+        "incidents",
         "match_rules",
         "arena_results",
         "staff",
@@ -264,7 +299,13 @@ def drill(folder, root, env):
         expected = (
             b"1"
             if table
-            in ("identity_links", "object_receipts", "match_rules", "arena_results")
+            in (
+                "identity_links",
+                "object_receipts",
+                "match_rules",
+                "arena_results",
+                "incidents",
+            )
             else b"0"
         )
         postgres.require(
@@ -275,7 +316,7 @@ def drill(folder, root, env):
         not sql("original", snapshot)
         and sql("recovered", snapshot) == b'sample|1|{"level":7}'
         and sql("recovered", journal) == sql("original", journal)
-        and sql("original", "SELECT count(*) FROM keldryon.sessions") == b"1"
+        and sql("original", "SELECT count(*) FROM keldryon.sessions") == b"2"
         and sql("recovered", "SELECT count(*) FROM keldryon.sessions") == b"0"
         and sql("recovered", "SELECT nextval('keldryon.data_versions')") == b"2",
         "Restored state mismatch",
@@ -293,16 +334,7 @@ def main(args):
         len(args) == 2 and args[0] == "dump" or len(args) == 3 and args[0] == "restore"
     ):
         raise SystemExit(USAGE)
-    endpoint = subprocess.check_output(
-        ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
-        stderr=subprocess.DEVNULL,
-        timeout=10,
-    )
-    postgres.require(
-        endpoint.startswith(b"unix://")
-        and os.environ.get("DOCKER_HOST", "unix://").startswith("unix://"),
-        "Use a local Docker Unix socket",
-    )
+    require_local_compose()
     archive = Path(args[1])
     postgres.require(not archive.is_symlink(), "Choose a regular archive path")
     archive = archive.resolve(strict=False)

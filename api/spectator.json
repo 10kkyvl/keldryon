@@ -1,0 +1,14 @@
+{
+  "spectator.invite": {
+    "input": {"match_id": "number", "player_id": "number"},
+    "output": {"expires_at": "number"}
+  },
+  "spectator.get": {
+    "input": {"match_id": "number"},
+    "output": {"state": "string", "version": "number", "remaining": "number"}
+  },
+  "spectator.revoke": {
+    "input": {"match_id": "number", "player_id": "number"},
+    "output": {"revoked": "boolean"}
+  }
+}

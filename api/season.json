@@ -1,0 +1,9 @@
+{
+  "season.top": {
+    "input": {"month?": "string", "after?": "number", "limit?": "number"},
+    "output": {
+      "starts_at": "string", "ends_at": "string", "closed": "boolean",
+      "items": [{"rank": "number", "account_id": "number", "score": "number"}]
+    }
+  }
+}

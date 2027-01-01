@@ -17,9 +17,11 @@ else:
 REPO = "https://github.com/10kkyvl/keldryon"
 MODULES = (
     "keldryon",
+    "keldryon.arena",
     "keldryon.codec",
     "keldryon.guest",
     "keldryon.operations",
+    "keldryon.websocket",
     "keldryon.wire",
 )
 
@@ -74,11 +76,11 @@ source = {{
     dir = "{directory}",
 }}
 description = {{
-    summary = "Keldryon client for local game servers",
+    summary = "Keldryon client for HTTPS and local game servers",
     homepage = "{REPO}",
     license = "Apache-2.0",
 }}
-dependencies = {{ "lua >= 5.4, < 5.5", "luasocket", "dkjson", "luaossl" }}
+dependencies = {{ "lua >= 5.4, < 5.5", "luasocket", "dkjson", "luaossl", "luasec >= 1.2" }}
 build = {{
     type = "builtin",
     modules = {{
@@ -92,7 +94,10 @@ build = {{
     return target
 
 
-def test(archive: Path) -> None:
+def test(archive: Path, edge=False) -> None:
+    import alpha
+    import arena_clients
+
     interpreter = shutil.which("lua5.4") or shutil.which("lua")
     if not interpreter:
         raise RuntimeError("Lua 5.4 is required to test the source rock")
@@ -120,7 +125,7 @@ def test(archive: Path) -> None:
         # Resolve third-party modules first, then exclude all other SDK copies.
         setup = """
 assert(_VERSION == "Lua 5.4")
-for _, name in ipairs({"socket", "mime", "dkjson", "openssl.rand", "openssl.digest"}) do
+for _, name in ipairs({"socket", "mime", "dkjson", "openssl.rand", "openssl.digest", "openssl.x509", "ssl"}) do
     require(name)
 end
 package.path = "tree/share/lua/5.4/?.lua"
@@ -134,3 +139,26 @@ package.cpath = ""
             timeout=30,
             check=True,
         )
+        with alpha.start({"KELDRYON_PORT": "0"}) as (port, _, _):
+            result = subprocess.run(
+                [interpreter, "-e", setup, "-"],
+                input=(ROOT / "sdk/lua/examples/resume.lua").read_bytes(),
+                cwd=tmp,
+                env=dict(env, PORT=str(port)),
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+            if result.stdout.splitlines() != [b"resume=ok"]:
+                raise SystemExit("Installed Lua room recovery failed")
+
+        shutil.copyfile(ROOT / "sdk/lua/examples/arena.lua", Path(tmp) / "arena.lua")
+        arena_clients.installed(
+            {"lua": (Path(tmp), [interpreter, "-e", setup, "arena.lua"])}
+        )
+
+        if edge:
+            from edge import installed
+
+            shutil.copyfile(ROOT / "sdk/lua/examples/edge.lua", Path(tmp) / "edge.lua")
+            installed({"lua": (Path(tmp), [interpreter, "-e", setup, "edge.lua"])})

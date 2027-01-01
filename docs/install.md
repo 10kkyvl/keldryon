@@ -2,6 +2,10 @@
 
 Run a game room on Linux or macOS using Git and [stable Rust with Cargo](https://rustup.rs/). The demo starts a temporary server and three clients. It needs no database, account or cloud key.
 
+## Check local settings
+
+Before starting a persistent listener, run `cargo run --locked -- doctor`. Expect `guest` without a database or `accounts` with the PostgreSQL server version. The check briefly binds the port and reads the configured schema without registering a node or creating tables. If the port is busy, try `KELDRYON_PORT=0 cargo run --locked -- doctor`. Check a rejected setting by name. For an older schema, [back up and test migration on a copy](upgrade.md). An unexpected schema needs the matching binary. After building, `python3 -B tools/doctor.py` also checks local Cargo and Rust versions.
+
 ## Build and play
 
 ```sh
@@ -74,3 +78,15 @@ For two game windows, follow [the Godot example](godot.md). For AI-assisted setu
 ## Before inviting players
 
 Use synthetic data on a trusted development machine. The alpha uses plaintext connections. Never expose the server publicly or put bearer credentials in URLs, screenshots or logs. Review [security](../SECURITY.md) before experimenting with persistence.
+
+## Finish a game with the Go SDK
+
+Players only need the game client. For this developer exercise, install Rust, Python 3.11+, Go 1.26 and the [PostgreSQL 16 tools](../CONTRIBUTING.md) first. The complete test suite adds the other SDK toolchains. Run one command from the checkout as an unprivileged user.
+
+```sh
+python3 -B tools/first_game.py
+```
+
+The command builds the server and installs the local Go SDK archive into a temporary directory. Two guest clients exchange a message without a database. Two new accounts then play six turns in a disposable database. Look for `First game OK` and one reward. No server or database stays running.
+
+The local report separates Go dependency download, compilation, guest play and the database exercise. The first message and first accepted move are timed from the start of each client. System tool installation happens before the measurement. Repeat the command to see how local build caches affect the result. If it reports a missing tool, install the named prerequisite and rerun the command.

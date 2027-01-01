@@ -30,6 +30,26 @@ def main():
         if args.expired:
             cmd.append("--expired")
         subprocess.run(cmd, env=env, cwd=alpha.ROOT, timeout=60, check=True)
+        subprocess.run(
+            ["node", "sdk/unstable.mjs", str(port)],
+            env=env,
+            cwd=alpha.ROOT,
+            timeout=30,
+            check=True,
+        )
+
+    with alpha.start(
+        dict(
+            env, KELDRYON_PORT="0", KELDRYON_HOST="127.0.0.1", KELDRYON_RATE_LIMITS="1"
+        )
+    ) as (port, _, _):
+        subprocess.run(
+            ["node", "sdk/admission.mjs", str(port)],
+            env=env,
+            cwd=alpha.ROOT,
+            timeout=20,
+            check=True,
+        )
 
 
 if __name__ == "__main__":

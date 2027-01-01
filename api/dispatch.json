@@ -11,6 +11,14 @@
     "input": {"match_id":"number","server":"string"},
     "output": {"match_id":"number","first_id":"number","second_id":"number","first_ticket":"string","second_ticket":"string","server_token":"string"}
   },
+  "admin.assign": {
+    "input": {"match_id":"number","server":"string","server_token":"string"},
+    "output": {"match_id":"number","first_id":"number","second_id":"number","first_ticket":"string","second_ticket":"string","created":"boolean"}
+  },
+  "admin.assignment": {
+    "input": {"match_id":"number","server":"string","action":"string"},
+    "output": {"state":"string","expires_at":"number?","winner_id":"number?"}
+  },
   "server.started": {
     "input": {"match_id":"number"},
     "output": {"started": "boolean"}

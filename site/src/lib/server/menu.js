@@ -34,6 +34,8 @@ const sections = [
       ['game', 'Matchmaking', 'Подбор игроков'],
       ['lobby', 'Private lobbies', 'Закрытые лобби'],
       ['party', 'Parties', 'Отряды'],
+      ['team-game', 'Two-on-two matches', 'Матчи два на два'],
+      ['custom-rules', 'Custom rules in Rust', 'Свои правила на Rust'],
       ['social', 'Friends & groups', 'Друзья и группы'],
       ['notifications', 'Notifications', 'Уведомления'],
       ['economy', 'Rewards & standings', 'Награды и рейтинг']
@@ -43,6 +45,7 @@ const sections = [
     'Run servers',
     'Серверы',
     [
+      ['gateway', 'HTTPS and WSS', 'HTTPS и WSS'],
       ['arena', 'Real-time race', 'Гонка в реальном времени'],
       ['dispatch', 'Dedicated servers', 'Выделенные серверы'],
       ['cluster', 'Regional workers', 'Серверы в регионах'],

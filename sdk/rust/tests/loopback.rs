@@ -442,3 +442,35 @@ fn refused_ticket_and_unknown_rejection_are_terminal() {
         },
     );
 }
+
+#[test]
+fn arena_distinguishes_interruption_from_local_cancellation() {
+    let ticket = ArenaTicketOutput {
+        ticket: "b".repeat(32),
+        server: "local".into(),
+    };
+    for cancel in [false, true] {
+        mock(
+            |listener| {
+                let mut socket = tungstenite::accept(accept(listener)).unwrap();
+                let initial = json!({"event":"state","match_id":7,"ticks":0,
+                    "positions":[0,0],"winner_id":null,"terminal":false});
+                socket
+                    .send(tungstenite::Message::text(initial.to_string()))
+                    .unwrap();
+                // Drop TCP between frames, before a terminal event or WebSocket close.
+            },
+            |port| {
+                let ports = std::collections::HashMap::from([("local".into(), port)]);
+                let mut race = Arena::connect(7, &ticket, &ports).unwrap();
+                assert_eq!(race.recv().unwrap().ticks, 0);
+                if cancel {
+                    race.close();
+                    race.close();
+                }
+                let expected = if cancel { "cancelled" } else { "transport" };
+                assert_eq!(race.recv().unwrap_err().code, expected);
+            },
+        );
+    }
+}

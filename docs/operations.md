@@ -11,7 +11,8 @@ export COMPOSE_PROJECT_NAME=keldryon_alpha
 export DB_PASSWORD_FILE="$HOME/.keldryon-alpha/db-password"
 export APP_DB=keldryon
 export APP_PORT=7350
-unset KELDRYON_ADMIN_TOKEN
+export KELDRYON_RATE_LIMITS=0
+unset KELDRYON_ADMIN_TOKEN KELDRYON_TRUSTED_PROXY
 python3 - <<'PY'
 import os
 from pathlib import Path
@@ -24,6 +25,8 @@ with password.open("x") as stream:
 password.chmod(0o444)
 PY
 ```
+
+To try [request limits](api.md#request-limits), set `export KELDRYON_RATE_LIMITS=1` before starting Compose. Clients behind the Docker gateway may share a source budget. Leave `KELDRYON_TRUSTED_PROXY` unset for this direct connection.
 
 Keep the password and the exported settings for later runs. In a new shell repeat only the exports with the current values. Use a different directory for each project. PostgreSQL sets the role password on first initialization. Replacing the file alone will break authentication.
 
@@ -91,3 +94,18 @@ With the [PostgreSQL tools](../CONTRIBUTING.md) installed, run `python3 tools/ba
 ## Drain and restart one worker
 
 For a [registered worker](cluster.md), inspect `admin.nodes` and submit `admin.drain` with its current name, generation and a positive timeout in seconds. Wait for zero active matches before stopping it. If overdue, let players finish or cancel drain with zero seconds. A new generation preserves the drain setting. Verify readiness and generation before resuming. An expired registration requires restarting the process. Reconfigure workers after restoring a database and before handing out new matches.
+
+## Read local metrics
+
+Set `KELDRYON_METRICS=1` with PostgreSQL and an installation owner credential. Start the server, then request `GET /metrics` on the loopback listener with the owner's Bearer header. Pass that header through a private client. The route returns 404 when disabled and 403 for an unauthorized reader. No exporter runs. Keep this route private when using a proxy.
+
+| Field | Scope and units |
+| --- | --- |
+| `rpc`, `pool`, `game_lock` | Samples, total and maximum in microseconds. The RPC timer covers request processing. The pool timer covers checkout for ordinary calls. The game lock includes lobby and Arena work. Samples can overlap. |
+| `connections`, `peak_connections` | Current connection tasks excluding this read, and peak including probes |
+| `relay`, `relay_events`, `relay_bytes` | Guest rooms, guests, unused tickets and reservations. The latter two fields count outstanding messages and encoded bytes, including writes. Peaks are process totals. |
+| `pool_active`, `pool_waiting` | Busy database connections and checkout waiters |
+| `rpc_errors`, `rate_limited`, `queue_overflows`, `connection_refusals` | RPC errors, rate denials, guest evictions and listener refusals. One event may appear in multiple counters. |
+| `project` | Shared queue length, playing matches and the sum of epoch changes across retained leases. Reacquisition can increment the epoch on the same node. Null when the pool is full or the bounded database read fails. |
+
+Process counters reset on restart. Individual fields can change during a read. Run `python3 -B tools/metrics.py` on a disposable database to compare the same request mix with and without diagnostics. See [load checks](benchmarks.md).

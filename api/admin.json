@@ -43,6 +43,10 @@
     "input":{"id":"number"},
     "output":{"revoked":"number"}
   },
+  "admin.incidents": {
+    "input":{"after?":"number","action?":"string","operation_id?":"string","from_ms?":"number","to_ms?":"number"},
+    "output":{"events":[{"id":"number","operation_id":"string","action":"string","role":"string","target_role":"string?","created_at":"number","outcome":"string"}],"next":"number?"}
+  },
   "admin.audit": {
     "input":{},
     "output":{"events":[{"id":"number","action":"string","account_id":"number","created_at":"number","revoked":"number"}]}

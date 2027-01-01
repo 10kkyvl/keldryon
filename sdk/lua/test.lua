@@ -71,6 +71,17 @@ for name, spec in pairs(require("keldryon.operations")) do
         assert((type(client[name:gsub("%.", "_")]) == "function") == (role == spec.role))
     end
 end
+for _, origin in ipairs({
+    "http://localhost", "wss://localhost", "https://", "https://x/", "https://user@x",
+    "https://x?q", "https://x#f", "https://x:0", "https://x:65536", "https://x:0443",
+    "https://-x", "https://x..y", "https://127.1", "https://0x7f000001",
+    "https://0177.0.0.1", "https://[::1]",
+}) do
+    fails(0, "invalid_origin", k.https(origin))
+end
+fails(0, "invalid_ca", k.https("https://example.invalid:443"))
+fails(0, "invalid_origin", k.routed_move_https({ a = 12345 }, "a", token, {}))
+fails(0, "invalid_origin", k.open_arena_https(1, { server = "a", ticket = ticket }, { a = {} }))
 fails(0, "invalid_port", k.public("12345/path"))
 fails(0, "invalid_port", k.open_guest(65536))
 fails(0, "invalid_credentials", k.player(12345, key))
@@ -175,14 +186,23 @@ assert(assert(k.rotate_secret(12345, current, save)).changed)
 assert(saved.secret == proposed)
 
 local function frame(op, data)
+    if #data >= 126 then return string.char(op, 126) .. string.pack(">I2", #data) .. data end
     return string.char(op, #data) .. data
 end
 local hello = frame(129, '{"event":"hello","id":1}')
-local function upgrade(frames, bad, hello_delay)
-    reply(201, ticket)
+local function upgrade(frames, bad, hello_delay, v2, prior, after)
+    if not prior then reply(201, ticket) end
     enqueue(function(request)
-        assert(request:find("GET /v1/ws HTTP/1.1\r\n", 1, true))
-        assert(request:find("Authorization: Bearer " .. ticket, 1, true))
+        local path = v2 and "/v2/ws" or "/v1/ws"
+        assert(request:find("GET " .. path .. " HTTP/1.1\r\n", 1, true))
+        if prior then
+            assert(request:find("Authorization: Resume " .. prior .. "\r\n", 1, true))
+            assert(request:find("X-Keldryon-After: " .. after .. "\r\n", 1, true))
+            assert(not request:find("Bearer"))
+        else
+            assert(request:find("Authorization: Bearer " .. ticket, 1, true))
+            assert(not request:find("X-Keldryon-After", 1, true))
+        end
         local nonce = request:match("Sec%-WebSocket%-Key: ([^\r]+)")
         local hash = digest.new("sha1"):final(nonce .. "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
         local headers = "HTTP/1.1 101 OK\r\nConnection: upgrade\r\nUpgrade: websocket\r\n"
@@ -239,6 +259,57 @@ upgrade(hello)
 guest = assert(k.open_guest(12345))
 assert(guest:close() and guest:close())
 fails(0, "closed", guest:send({ op = "leave" }))
+-- V2 keeps the proof in the socket wrapper, never in an application event.
+local proof, rotated = ("a"):rep(32), ("c"):rep(32)
+local function packet(fields) return frame(129, json.encode(fields)) end
+local seat = packet({ event = "joined", room = room, resume = proof, cursor = 4, next = 1 })
+local function resumed(secret, id, head)
+    return packet({ event = "resumed", id = id, room = room, resume = secret, cursor = head, next = 3, gap = false })
+end
+upgrade(hello .. seat)
+guest = assert(k.open_guest(12345))
+assert(not guest.resume)
+fails(0, "invalid_input", guest:send({ op = "say", room = room, text = "ok", seq = 1 }))
+fails(0, "invalid_response", guest:next())
+upgrade(hello .. joined, nil, nil, true)
+guest = assert(k.open_recoverable_guest(12345))
+fails(0, "invalid_response", guest:next())
+upgrade(hello .. seat, nil, nil, true)
+guest = assert(k.open_recoverable_guest(12345))
+fails(0, "invalid_resume", guest:resume())
+local accepted = assert(guest:next())
+assert(accepted.cursor == 4 and not accepted.resume and not guest.proof and guest.next_sequence == 1)
+fails(0, "busy", guest:resume())
+fails(0, "invalid_input", guest:send({ op = "say", room = room, text = "hi" }))
+for _, seq in ipairs({ 0, 1.5, -1, "1", 9007199254740992 }) do
+    fails(0, "invalid_input", guest:send({ op = "say", room = room, text = "hi", seq = seq }))
+end
+assert(#sockets[#sockets].sent == 0)
+fails(0, "transport", guest:next())
+for status, code in pairs({ [400] = "invalid_cursor", [401] = "invalid_resume",
+    [409] = "still_connected", [503] = "unavailable" }) do
+    reply(status, code)
+    fails(status, code, guest:resume())
+end
+for _, wrong in ipairs({ hello, resumed(proof, 1, 5), resumed(rotated, 2, 5), resumed(rotated, 1, 3) }) do
+    upgrade(wrong, nil, nil, true, proof, 4)
+    fails(0, "invalid_response", guest:resume())
+end
+local function echo(cursor, seq)
+    return packet({ event = "message", room = room, from = 1, text = "ok", cursor = cursor, seq = seq })
+end
+upgrade(resumed(rotated, 1, 6) .. echo(5, 1) .. echo(6, 2), nil, nil, true, proof, 4)
+local restored = assert(guest:resume())
+fails(0, "invalid_resume", guest:resume())
+assert(restored.id == 1 and restored.cursor == 4 and restored.next_sequence == 3)
+assert(assert(restored:next()).cursor == 5 and restored.next_sequence == 3)
+-- The unread echo must be requested again after the next disconnect.
+assert(restored:close())
+upgrade(resumed(proof, 1, 6) .. echo(6, 2) .. echo(8, 3), nil, nil, true, rotated, 5)
+local replayed = assert(restored:resume())
+assert(assert(replayed:next()).cursor == 6 and replayed.next_sequence == 3)
+fails(0, "invalid_response", replayed:next())
+assert(replayed.cursor == 6)
 assert(#replies == 0)
 for _, s in ipairs(sockets) do assert(s.closed) end
 print("lua=ok")

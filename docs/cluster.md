@@ -1,5 +1,7 @@
 # Regional match placement and draining
 
+For a networked game, configure [HTTPS, WSS and trusted node addresses](gateway.md). Numeric port examples run on loopback.
+
 A project can assign each two-player match to a local worker when the pair forms. All workers use the same writable PostgreSQL database. A region is a configured label. The listener remains on loopback and the service never measures network distance.
 
 ## Enable a worker

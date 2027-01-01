@@ -25,13 +25,14 @@ if (typeof client.auth.register !== "function" || typeof openGuest !== "function
 console.log("SDK ready");
 ```
 
-The SDK connects to a server on IPv4 loopback. Guest rooms use the Node 26
+The SDK connects to a server on IPv4 loopback. Arena and guest rooms use the Node 26
 WebSocket implementation. Persistent RPCs require a server with PostgreSQL.
 Keep administrator keys and dedicated server tokens out of player code.
 
 | Import | Exports |
 | --- | --- |
 | `@keldryon/sdk` | `publicClient`, `playerClient`, `adminClient`, `serverClient`, `RpcError` and RPC types |
+| `@keldryon/sdk/arena` | `openArena`, `openActiveArena` and race types |
 | `@keldryon/sdk/guest` | `openGuest`, `GuestError` and room types |
 | `@keldryon/sdk/inbox` | `Inbox` |
 | `@keldryon/sdk/operations` | `operations` and `scopes` |
@@ -42,3 +43,5 @@ Keep administrator keys and dedicated server tokens out of player code.
 See the [client guide](https://github.com/10kkyvl/keldryon/blob/main/docs/sdk.md)
 for guest rooms, account sessions, retries and errors. In checkout examples,
 replace `./sdk/index.ts` with `@keldryon/sdk` and use the subpaths above for helpers.
+
+Pass an HTTPS origin such as `https://play.example.org:8443` instead of a port to public and player clients, guest rooms and active Arena connections. Configure `NODE_EXTRA_CA_CERTS` before Node starts when using a private CA. Supply a map of trusted origins to `routedMove`. An unknown owner stops the request. After a lost write inspect the returned snapshot before sending another move.

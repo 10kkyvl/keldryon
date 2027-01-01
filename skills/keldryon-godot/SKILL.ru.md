@@ -17,3 +17,9 @@ license: Apache-2.0
 Если движка нет, прямо укажи, что сцена не запускалась. Сообщи версию движка, путь к сцене и какие результаты подтверждены.
 
 Для гостевых комнат используй sdk/guest.gd и проверь `python3 -B tools/examples.py --guest godot`. Для восстановления после сбоя записи секрета используй sdk/rotation.gd и `--rotation godot`. Проверяй поле данных или ошибки даже при HTTP 200.
+
+Для возврата в комнату проверь `python3 -B tools/examples.py --resume godot`. Используй `await guest.open(port, true)` и после разрыва `await guest.resume()`. Дождись ответа на каждое сообщение. При `guest.gap` запроси у игры полный снимок.
+
+Для Arena выполни `python3 -B tools/arena_clients.py godot --engine godot`. Дождись финального состояния и закрой сокет. Отказ при установке WebSocket в Godot может выглядеть как `transport`. Проверь срок билета через `arena.ticket` и итог через `match.get`.
+
+В Godot 4.8 для настольных систем передайте `Client.https(origin, ca)` клиенту и сетевым функциям. Оставьте проверку сертификатов включённой. Подготовьте [тестовый прокси](https://10kkyvl.github.io/keldryon/ru/docs/gateway/) и выполните `python3 -B tools/edge.py --engine godot --only godot`.

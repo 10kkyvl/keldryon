@@ -48,3 +48,25 @@ Run `python3 -B tools/match_cost.py` after a debug build with the [local Postgre
 The relay sample counts complete WebSocket frames from the sender to the relay and from the relay to **each** recipient, including the echo. For these short frames the independent calculation adds a two-byte frame header and four mask bytes on input, and a two-byte header per unmasked output. The harness compares that calculation to the actual transmitted buffer and bytes read by one and three clients. It excludes admission, room setup, control traffic, TCP and IP. On a fresh instance a local run produced 169 bytes in both cases, 193 bytes out for two deliveries and 579 bytes out for six. Sender ID width and envelope length can change these totals.
 
 For each arena run the host measures elapsed time from connecting the clients to the terminal snapshot. The worker sums monotonic nanoseconds around synchronous rule steps only. The difference covers setup, waiting, scheduling and networking. A 350 ms input pause advances the fixed clock but its waiting time stays outside the measured handler. More idle steps can add actual work. The check reconciles the worker's time with exactly one stored result and ledger row by match ID, including a retry after the API restarts. Database work happens outside the timed interval. These local observations are neither CPU billing nor an estimate of production capacity.
+
+## Size the outbound queue
+
+Run `cargo test --locked rooms::limits`. Count serialized UTF-8 bytes for each recipient, including the sender. The fixture uses a 32-character room code and single-digit IDs. With single-digit sequence numbers the v2 envelope adds 19 bytes.
+
+| Text | v1 bytes | v2 bytes | First limit with an unread v1 queue |
+| --- | ---: | ---: | --- |
+| 128 ASCII characters | 208 | 227 | Event 17, message count |
+| 1,024 ASCII characters | 1,104 | 1,123 | Event 15, byte budget |
+| 600 escaped control characters | 3,680 | 3,699 | Event 5, byte budget |
+
+The 16 KiB per-reader budget still admits a maximum-length message. The 96 KiB room budget can hold ten 1,104-byte messages for each of eight participants. It stops a full room from tying up eight separate 16 KiB budgets. The 12 KiB replay buffer is separate. These are payload quotas. TCP overhead, task memory and allocator usage are additional.
+
+## Ten minutes of mixed traffic
+
+Run `cargo build --locked --release` and `python3 -B tools/soak.py` with PostgreSQL 16. The runner creates a disposable project and samples server RSS once a second using `ps`. Each second it starts two pairs of guests, exchanges messages, pairs two accounts and finishes two Sparks games. One player signs out and back in every ten seconds. Every minute it checks the RPC count, remaining connection tasks, rooms, tickets, queue bytes and live games. The last step reconciles the ledger and both balances.
+
+The run stops at the first wrong result, more than one second of pacing lag, p99 over 100 ms, sampled server RSS above 128 MiB, growth above 32 MiB from the first minute peak or a failure to drain within three seconds. The latency series combines individual RPCs with completed echo-and-peer deliveries. It excludes setup, guest upgrades, shutdown and diagnostic reads.
+
+On one local machine on 2026-12-31 UTC, ten 60-second windows completed 1,200 games, 2,400 guest connections and 12,122 RPCs before the two final balance reads. All ten windows drained with zero errors. The highest interval p99 was 13.724 ms. Peak sampled RSS was 7,440 KiB in the first minute, 7,472 KiB overall and 6,560 KiB in the last minute. This was a paced lifecycle test with two simultaneous guest sockets. It does not measure maximum concurrency, long-term memory stability or hosted Arena throughput.
+
+The separate debug-build `python3 -B tools/metrics.py` drill recorded 28 numeric fields after 1,000 distinct room IDs. A controlled lock produced a 375 ms game wait and a 346 ms pool wait. In the clean copy, 900 measured `auth.me` calls per setting gave p50/p99 of 0.445/0.921 ms disabled and 0.455/0.884 ms enabled. The median difference was +2.25%. A separate local run gave −6.24%. The sign changed, so these trials cannot establish a stable overhead.

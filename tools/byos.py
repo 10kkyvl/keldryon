@@ -9,6 +9,7 @@ import re
 import secrets
 import sqlite3
 import stat
+import subprocess
 import sys
 import time
 
@@ -81,6 +82,21 @@ def revoke(workspace):
         # Invalidate all copies before removing the local handoff file.
         (workspace / "access.token").unlink(missing_ok=True)
     return {"revoked": True}
+
+
+def compare(workspace, current, previous=None):
+    """Compare the panel's last view after revocation, without dispatching a request."""
+    releases.number(current)
+    if previous is not None:
+        releases.number(previous)
+    with control(workspace) as db:
+        require(
+            db.execute("SELECT digest FROM access WHERE id=1").fetchone() == (None,),
+            "revoke control access first",
+        )
+        actual = releases.status(workspace / "node")
+        expected = {"current": current, "previous": previous}
+        return {"differences": [k for k in expected if expected[k] != actual[k]]}
 
 
 def unique_fields(pairs):
@@ -173,20 +189,33 @@ def main():
     if sys.argv[1:] == ["--test"]:
         test()
         return
+    if sys.argv[1:] == ["--offline-test"]:
+        import postgres
+        import signal
+
+        require(__debug__, "run tests without Python optimization")
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        postgres.disposable(offline_test)
+        return
     parser = releases.Parser(
-        description=__doc__, epilog="Run --test for a disposable rehearsal."
+        description=__doc__,
+        epilog="Use --test for release control or --offline-test with disposable PostgreSQL 16.",
     )
     commands = parser.add_subparsers(required=True)
     for fn, help_text in [
         (enroll, "create a fresh workspace and private access.token"),
         (request, "read token line and JSON object from stdin, then EOF"),
         (revoke, "disable all token copies as the workspace owner"),
+        (compare, "compare expected labels after revocation, without applying changes"),
     ]:
         command = commands.add_parser(fn.__name__, help=help_text)
         command.add_argument("workspace", type=Path)
         command.set_defaults(fn=fn)
         if fn is enroll:
             command.add_argument("public_key", type=Path)
+        if fn is compare:
+            command.add_argument("current")
+            command.add_argument("--previous")
     args = vars(parser.parse_args())
     releases.user()
     fn = args.pop("fn")
@@ -196,8 +225,94 @@ def main():
     print(json.dumps(fn(**args)))
 
 
+def cli(*args, raw=b"", fail=False):
+    result = subprocess.run(
+        [sys.executable, "-B", __file__, *args],
+        input=raw,
+        capture_output=True,
+        timeout=60,
+    )
+    assert result.returncode == int(fail)
+    if fail:
+        assert result.stderr and not result.stdout
+        return result.stderr
+    assert not result.stderr
+    return json.loads(result.stdout)
+
+
+def offline_test(folder, root, env):
+    import alpha
+    import backup
+    import recovery
+    import upgrade
+
+    old, new = "1.0.0", "1.1.0"
+    workspace = root / "studio"
+    node = workspace / "node"
+    binary = node / "current" / "keldryon"
+    first = releases.test_bundle(root, alpha.BINARY, old)
+    second = releases.test_bundle(root, alpha.BINARY, new)
+    (root / "private.pem").unlink()
+    enroll(workspace, root / "public.pem")
+    first.rename(workspace / "bundles" / old)
+    token = releases.read(workspace / "access.token", 65, 0o400)
+    install = (
+        token
+        + json.dumps(dict(op="install", version=old, request_id="initial")).encode()
+    )
+    assert cli("request", workspace, raw=install) == {"current": old, "previous": None}
+    assert cli("compare", workspace, old, fail=True) == b"revoke control access first\n"
+    assert cli("revoke", workspace) == {"revoked": True}
+
+    run, sql, game = recovery.cluster(folder, root, env, "original")
+    run("createdb", "-U", "bootstrap", "--owner", backup.ROLE, "original")
+    upgrade.launch(binary, game, "migrate")
+    with upgrade.ready_game(binary, game) as (call, register):
+        snapshot = recovery.seed(call, register)
+    # The owner alone selects the next signed build and restarts the game.
+    assert releases.install(node, second, new) == {"current": new, "previous": old}
+    archive = root / "game.dump"
+    with upgrade.ready_game(binary, game) as (call, _):
+        a, b = (p["token"] for p in snapshot[0])
+        recovery.check_snapshot(call, a, b, snapshot)
+        backup.dump(run, archive, "original")
+    backup.restore(run, archive, "restored", "bootstrap")
+    assert sql("restored", "SELECT count(*) FROM keldryon.sessions") == b"0"
+    game["KELDRYON_DATABASE_URL"] = game["KELDRYON_DATABASE_URL"].replace(
+        "dbname=original", "dbname=restored"
+    )
+    with upgrade.ready_game(binary, game) as (call, _):
+        recovery.verify(call, snapshot)
+        assert cli("compare", workspace, old) == {
+            "differences": ["current", "previous"]
+        }
+        assert cli("compare", workspace, new, "--previous", old) == {"differences": []}
+        # A fresh request ID and a valid rollback target isolate revocation.
+        stale = (
+            token
+            + json.dumps(dict(op="rollback", version=old, request_id="queued")).encode()
+        )
+        assert cli("request", workspace, raw=stale, fail=True) == b"access denied\n"
+        assert releases.status(node) == {"current": new, "previous": old}
+        with control(workspace) as db:
+            assert db.execute(
+                "SELECT outcome FROM audit ORDER BY rowid"
+            ).fetchall() == [
+                ("enrolled",),
+                ("accepted",),
+                ("completed",),
+                ("revoked",),
+                ("unauthorized",),
+            ]
+        rewards = "SELECT count(*),sum(coins),sum(points) FROM keldryon.wallet_ledger"
+        assert sql("original", rewards) == b"1|10|1"
+        assert sql("restored", rewards) == b"2|20|2"
+    print(
+        "Offline operation OK: two restarts, owner update, restore, two rewards, differences only, stale rollback refused"
+    )
+
+
 def test():
-    import subprocess
     import tempfile
     from unittest.mock import patch
 
@@ -212,20 +327,6 @@ def test():
         old, new = "1.0.0", "1.1.0"
         first = releases.test_bundle(directory, binary, old)
         second = releases.test_bundle(directory, binary, new)
-
-        def cli(*args, raw=b"", fail=False):
-            result = subprocess.run(
-                [sys.executable, "-B", __file__, *args],
-                input=raw,
-                capture_output=True,
-                timeout=60,
-            )
-            assert result.returncode == int(fail)
-            if fail:
-                assert result.stderr and not result.stdout
-                return result.stderr
-            assert not result.stderr
-            return json.loads(result.stdout)
 
         assert cli("enroll", workspace, key) == {"enrolled": True}
         token = releases.read(token_file, 65, 0o400)

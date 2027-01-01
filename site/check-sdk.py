@@ -29,7 +29,7 @@ TOKENS = {
     "admin": "k" * 32,
     "server": "arena_" + "b" * 64,
 }
-VARIABLES = ("request_id", "secret", "proof", "period")
+VARIABLES = ("request_id", "secret", "proof", "period", "server_token")
 
 
 class Recorder(BaseHTTPRequestHandler):

@@ -1,5 +1,5 @@
 //! A single local match. Only the trusted dispatcher writes the startup line.
-mod simulation;
+pub(crate) mod simulation;
 
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
@@ -237,8 +237,18 @@ impl Session<'_> {
                 let before = std::time::Instant::now();
                 self.race.step(mask);
                 self.simulation_ns += before.elapsed().as_nanos() as u64;
+                let delivery_deadline = end.min(Instant::now() + IO);
                 let delivery = self.publish(&mut peers, end).await;
                 if self.race.finished() {
+                    // Native Godot discards queued packets on TCP EOF. Let clients
+                    // consume the final frame and close within the delivery budget.
+                    if delivery.is_ok() {
+                        let [first, second] = &mut peers;
+                        let _ = timeout_at(delivery_deadline, async {
+                            tokio::join!(first.next(), second.next())
+                        })
+                        .await;
+                    }
                     // Once decided, losing the final notification cannot revoke the outcome.
                     return self.winner().ok_or("draw");
                 }

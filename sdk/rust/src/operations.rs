@@ -39,6 +39,47 @@ redact!(AdminAllocateOutput);
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct AdminAssignInput {
+    pub match_id: i64,
+    pub server: String,
+    pub server_token: String,
+}
+redact!(AdminAssignInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminAssignOutput {
+    pub created: bool,
+    pub first_id: i64,
+    pub first_ticket: String,
+    pub match_id: i64,
+    pub second_id: i64,
+    pub second_ticket: String,
+}
+redact!(AdminAssignOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminAssignmentInput {
+    pub action: String,
+    pub match_id: i64,
+    pub server: String,
+}
+redact!(AdminAssignmentInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminAssignmentOutput {
+    #[serde(deserialize_with = "required")]
+    pub expires_at: Option<i64>,
+    pub state: String,
+    #[serde(deserialize_with = "required")]
+    pub winner_id: Option<i64>,
+}
+redact!(AdminAssignmentOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AdminAuditInput {}
 redact!(AdminAuditInput);
 
@@ -141,6 +182,50 @@ pub struct AdminIdentityProofOutput {
     pub provider: String,
 }
 redact!(AdminIdentityProofOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminIncidentsInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub after: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub from_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub operation_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub to_ms: Option<i64>,
+}
+redact!(AdminIncidentsInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminIncidentsOutputEvents {
+    pub action: String,
+    pub created_at: i64,
+    pub id: i64,
+    pub operation_id: String,
+    pub outcome: String,
+    pub role: String,
+    #[serde(deserialize_with = "required")]
+    pub target_role: Option<String>,
+}
+redact!(AdminIncidentsOutputEvents);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminIncidentsOutput {
+    pub events: Vec<AdminIncidentsOutputEvents>,
+    #[serde(deserialize_with = "required")]
+    pub next: Option<i64>,
+}
+redact!(AdminIncidentsOutput);
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1964,6 +2049,40 @@ redact!(QueueJoinOutput);
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct SeasonTopInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub after: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub limit: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub month: Option<String>,
+}
+redact!(SeasonTopInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeasonTopOutputItems {
+    pub account_id: i64,
+    pub rank: i64,
+    pub score: i64,
+}
+redact!(SeasonTopOutputItems);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeasonTopOutput {
+    pub closed: bool,
+    pub ends_at: String,
+    pub items: Vec<SeasonTopOutputItems>,
+    pub starts_at: String,
+}
+redact!(SeasonTopOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ServerResultInput {
     pub match_id: i64,
     pub simulation_ns: i64,
@@ -1992,6 +2111,364 @@ pub struct ServerStartedOutput {
     pub started: bool,
 }
 redact!(ServerStartedOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpectatorGetInput {
+    pub match_id: i64,
+}
+redact!(SpectatorGetInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpectatorGetOutput {
+    pub remaining: i64,
+    pub state: String,
+    pub version: i64,
+}
+redact!(SpectatorGetOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpectatorInviteInput {
+    pub match_id: i64,
+    pub player_id: i64,
+}
+redact!(SpectatorInviteInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpectatorInviteOutput {
+    pub expires_at: i64,
+}
+redact!(SpectatorInviteOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpectatorRevokeInput {
+    pub match_id: i64,
+    pub player_id: i64,
+}
+redact!(SpectatorRevokeInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpectatorRevokeOutput {
+    pub revoked: bool,
+}
+redact!(SpectatorRevokeOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamCancelInput {
+    pub queue_id: i64,
+}
+redact!(TeamCancelInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamCancelOutput {
+    pub cancelled: bool,
+}
+redact!(TeamCancelOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamCurrentInput {}
+redact!(TeamCurrentInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamCurrentOutput {
+    #[serde(deserialize_with = "required")]
+    pub expires_at: Option<i64>,
+    #[serde(deserialize_with = "required")]
+    pub match_id: Option<i64>,
+    #[serde(deserialize_with = "required")]
+    pub queue_id: Option<i64>,
+    pub state: String,
+}
+redact!(TeamCurrentOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamGetInput {
+    pub match_id: i64,
+}
+redact!(TeamGetInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamGetOutputSeats {
+    pub account_id: i64,
+    pub ready: bool,
+    pub team: i64,
+}
+redact!(TeamGetOutputSeats);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamGetOutput {
+    #[serde(serialize_with = "bounded_json")]
+    pub board: Value,
+    #[serde(deserialize_with = "required")]
+    pub expires_at: Option<i64>,
+    pub match_id: i64,
+    pub region: String,
+    pub revision: i64,
+    pub ruleset: String,
+    pub seats: Vec<TeamGetOutputSeats>,
+    pub state: String,
+    pub version: i64,
+    #[serde(deserialize_with = "required")]
+    pub winner_team: Option<i64>,
+}
+redact!(TeamGetOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamHistoryInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub before: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub limit: Option<i64>,
+}
+redact!(TeamHistoryInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamHistoryOutputItems {
+    pub match_id: i64,
+    pub revision: i64,
+    pub ruleset: String,
+    pub team: i64,
+    pub winner_team: i64,
+    pub won: bool,
+}
+redact!(TeamHistoryOutputItems);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamHistoryOutput {
+    pub items: Vec<TeamHistoryOutputItems>,
+}
+redact!(TeamHistoryOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamJoinInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub latency_ms: Option<i64>,
+    pub party_id: i64,
+    pub region: String,
+    pub revision: i64,
+}
+redact!(TeamJoinInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamJoinOutput {
+    #[serde(deserialize_with = "required")]
+    pub expires_at: Option<i64>,
+    #[serde(deserialize_with = "required")]
+    pub match_id: Option<i64>,
+    #[serde(deserialize_with = "required")]
+    pub queue_id: Option<i64>,
+    pub state: String,
+}
+redact!(TeamJoinOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamMoveInput {
+    #[serde(serialize_with = "bounded_json")]
+    pub command: Value,
+    pub match_id: i64,
+    pub version: i64,
+}
+redact!(TeamMoveInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamMoveOutputSeats {
+    pub account_id: i64,
+    pub ready: bool,
+    pub team: i64,
+}
+redact!(TeamMoveOutputSeats);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamMoveOutput {
+    #[serde(serialize_with = "bounded_json")]
+    pub board: Value,
+    #[serde(deserialize_with = "required")]
+    pub expires_at: Option<i64>,
+    pub match_id: i64,
+    pub region: String,
+    pub revision: i64,
+    pub ruleset: String,
+    pub seats: Vec<TeamMoveOutputSeats>,
+    pub state: String,
+    pub version: i64,
+    #[serde(deserialize_with = "required")]
+    pub winner_team: Option<i64>,
+}
+redact!(TeamMoveOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamReadyInput {
+    pub accept: bool,
+    pub match_id: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "optional")]
+    pub region: Option<String>,
+}
+redact!(TeamReadyInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamReadyOutputSeats {
+    pub account_id: i64,
+    pub ready: bool,
+    pub team: i64,
+}
+redact!(TeamReadyOutputSeats);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamReadyOutput {
+    #[serde(serialize_with = "bounded_json")]
+    pub board: Value,
+    #[serde(deserialize_with = "required")]
+    pub expires_at: Option<i64>,
+    pub match_id: i64,
+    pub region: String,
+    pub revision: i64,
+    pub ruleset: String,
+    pub seats: Vec<TeamReadyOutputSeats>,
+    pub state: String,
+    pub version: i64,
+    #[serde(deserialize_with = "required")]
+    pub winner_team: Option<i64>,
+}
+redact!(TeamReadyOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentCreateInput {
+    pub region: String,
+}
+redact!(TournamentCreateInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentCreateOutput {
+    pub tournament_id: i64,
+}
+redact!(TournamentCreateOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentGetInput {
+    pub tournament_id: i64,
+}
+redact!(TournamentGetInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentGetOutputSlots {
+    #[serde(deserialize_with = "required")]
+    pub expires_at: Option<i64>,
+    #[serde(deserialize_with = "required")]
+    pub first_id: Option<i64>,
+    #[serde(deserialize_with = "required")]
+    pub match_id: Option<i64>,
+    #[serde(deserialize_with = "required")]
+    pub second_id: Option<i64>,
+    pub slot: i64,
+    pub state: String,
+    #[serde(deserialize_with = "required")]
+    pub winner_id: Option<i64>,
+}
+redact!(TournamentGetOutputSlots);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentGetOutput {
+    pub owner_id: i64,
+    pub players: Vec<i64>,
+    pub region: String,
+    pub slots: Vec<TournamentGetOutputSlots>,
+    pub state: String,
+    pub tournament_id: i64,
+    #[serde(deserialize_with = "required")]
+    pub winner_id: Option<i64>,
+}
+redact!(TournamentGetOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentJoinInput {
+    pub tournament_id: i64,
+}
+redact!(TournamentJoinInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentJoinOutput {
+    pub tournament_id: i64,
+}
+redact!(TournamentJoinOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentPlayInput {
+    pub slot: i64,
+    pub tournament_id: i64,
+}
+redact!(TournamentPlayInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentPlayOutput {
+    pub match_id: i64,
+}
+redact!(TournamentPlayOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentResultInput {
+    pub match_id: i64,
+    pub slot: i64,
+    pub tournament_id: i64,
+}
+redact!(TournamentResultInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentResultOutput {
+    pub winner_id: i64,
+}
+redact!(TournamentResultOutput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentStartInput {
+    pub tournament_id: i64,
+}
+redact!(TournamentStartInput);
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TournamentStartOutput {
+    pub tournament_id: i64,
+}
+redact!(TournamentStartOutput);
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2046,6 +2523,19 @@ impl AdminClient {
         self.0.call("admin.allocate", input)
     }
 
+    /// `admin.assign`
+    pub fn admin_assign(&self, input: &AdminAssignInput) -> Result<AdminAssignOutput, Error> {
+        self.0.call("admin.assign", input)
+    }
+
+    /// `admin.assignment`
+    pub fn admin_assignment(
+        &self,
+        input: &AdminAssignmentInput,
+    ) -> Result<AdminAssignmentOutput, Error> {
+        self.0.call("admin.assignment", input)
+    }
+
     /// `admin.audit`
     pub fn admin_audit(&self, input: &AdminAuditInput) -> Result<AdminAuditOutput, Error> {
         self.0.call("admin.audit", input)
@@ -2072,6 +2562,14 @@ impl AdminClient {
         input: &AdminIdentityProofInput,
     ) -> Result<AdminIdentityProofOutput, Error> {
         self.0.call("admin.identity_proof", input)
+    }
+
+    /// `admin.incidents`
+    pub fn admin_incidents(
+        &self,
+        input: &AdminIncidentsInput,
+    ) -> Result<AdminIncidentsOutput, Error> {
+        self.0.call("admin.incidents", input)
     }
 
     /// `admin.limit`
@@ -2579,6 +3077,112 @@ impl PlayerClient {
     /// `queue.join`
     pub fn queue_join(&self, input: &QueueJoinInput) -> Result<QueueJoinOutput, Error> {
         self.0.call("queue.join", input)
+    }
+
+    /// `season.top`
+    pub fn season_top(&self, input: &SeasonTopInput) -> Result<SeasonTopOutput, Error> {
+        self.0.call("season.top", input)
+    }
+
+    /// `spectator.get`
+    pub fn spectator_get(&self, input: &SpectatorGetInput) -> Result<SpectatorGetOutput, Error> {
+        self.0.call("spectator.get", input)
+    }
+
+    /// `spectator.invite`
+    pub fn spectator_invite(
+        &self,
+        input: &SpectatorInviteInput,
+    ) -> Result<SpectatorInviteOutput, Error> {
+        self.0.call("spectator.invite", input)
+    }
+
+    /// `spectator.revoke`
+    pub fn spectator_revoke(
+        &self,
+        input: &SpectatorRevokeInput,
+    ) -> Result<SpectatorRevokeOutput, Error> {
+        self.0.call("spectator.revoke", input)
+    }
+
+    /// `team.cancel`
+    pub fn team_cancel(&self, input: &TeamCancelInput) -> Result<TeamCancelOutput, Error> {
+        self.0.call("team.cancel", input)
+    }
+
+    /// `team.current`
+    pub fn team_current(&self, input: &TeamCurrentInput) -> Result<TeamCurrentOutput, Error> {
+        self.0.call("team.current", input)
+    }
+
+    /// `team.get`
+    pub fn team_get(&self, input: &TeamGetInput) -> Result<TeamGetOutput, Error> {
+        self.0.call("team.get", input)
+    }
+
+    /// `team.history`
+    pub fn team_history(&self, input: &TeamHistoryInput) -> Result<TeamHistoryOutput, Error> {
+        self.0.call("team.history", input)
+    }
+
+    /// `team.join`
+    pub fn team_join(&self, input: &TeamJoinInput) -> Result<TeamJoinOutput, Error> {
+        self.0.call("team.join", input)
+    }
+
+    /// `team.move`
+    pub fn team_move(&self, input: &TeamMoveInput) -> Result<TeamMoveOutput, Error> {
+        self.0.call("team.move", input)
+    }
+
+    /// `team.ready`
+    pub fn team_ready(&self, input: &TeamReadyInput) -> Result<TeamReadyOutput, Error> {
+        self.0.call("team.ready", input)
+    }
+
+    /// `tournament.create`
+    pub fn tournament_create(
+        &self,
+        input: &TournamentCreateInput,
+    ) -> Result<TournamentCreateOutput, Error> {
+        self.0.call("tournament.create", input)
+    }
+
+    /// `tournament.get`
+    pub fn tournament_get(&self, input: &TournamentGetInput) -> Result<TournamentGetOutput, Error> {
+        self.0.call("tournament.get", input)
+    }
+
+    /// `tournament.join`
+    pub fn tournament_join(
+        &self,
+        input: &TournamentJoinInput,
+    ) -> Result<TournamentJoinOutput, Error> {
+        self.0.call("tournament.join", input)
+    }
+
+    /// `tournament.play`
+    pub fn tournament_play(
+        &self,
+        input: &TournamentPlayInput,
+    ) -> Result<TournamentPlayOutput, Error> {
+        self.0.call("tournament.play", input)
+    }
+
+    /// `tournament.result`
+    pub fn tournament_result(
+        &self,
+        input: &TournamentResultInput,
+    ) -> Result<TournamentResultOutput, Error> {
+        self.0.call("tournament.result", input)
+    }
+
+    /// `tournament.start`
+    pub fn tournament_start(
+        &self,
+        input: &TournamentStartInput,
+    ) -> Result<TournamentStartOutput, Error> {
+        self.0.call("tournament.start", input)
     }
 
     /// `wallet.get`

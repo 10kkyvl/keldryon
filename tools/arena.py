@@ -135,16 +135,16 @@ def play(port, first_ticket, second_ticket, winner=0, pause=0, commands=None):
 
 
 @contextmanager
-def arena(**options):
-    tickets = [secrets.token_hex(16), secrets.token_hex(16)]
-    setup = dict(
+def arena(*, assignment=None, **options):
+    setup = assignment or dict(
         match_id=7,
         first_id=8,
         second_id=9,
-        first_ticket=tickets[0],
-        second_ticket=tickets[1],
+        first_ticket=secrets.token_hex(16),
+        second_ticket=secrets.token_hex(16),
         **options,
     )
+    tickets = [setup["first_ticket"], setup["second_ticket"]]
     with subprocess.Popen(
         [BINARY, "arena"],
         env={},

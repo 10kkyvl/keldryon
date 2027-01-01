@@ -1,3 +1,4 @@
+import { type Endpoint } from "./index.ts";
 import { playerClient, publicClient, RpcError, type Output } from "./index.ts";
 
 export type Credentials = Output<"auth.register">;
@@ -17,7 +18,7 @@ function denied(error: unknown) {
 
 // Save must atomically replace the local record and resolve only after durable storage.
 export async function rotateSecret(
-  port: number, current: Credentials, save: SaveCredentials,
+  port: Endpoint, current: Credentials, save: SaveCredentials,
 ): Promise<RotationResult> {
   const { token, secret } = current;
   const proposal = await playerClient(port, token).call("auth.rotate_begin", { secret });
@@ -30,7 +31,7 @@ export async function rotateSecret(
 
 // Resume only the saved proposal. Repeating confirm cannot open another rotation.
 export async function resumeRotation(
-  port: number, pending: PendingRotation, save: SaveCredentials,
+  port: Endpoint, pending: PendingRotation, save: SaveCredentials,
 ): Promise<RotationResult> {
   const { id, name, token, secret, next } = pending;
   let session: Output<"auth.login">;

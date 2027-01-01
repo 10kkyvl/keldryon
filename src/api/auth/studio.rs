@@ -1,4 +1,4 @@
-//! One-use proofs issued over the owner-only backchannel after studio authentication.
+//! One-use proofs issued over the trusted studio backchannel after studio authentication.
 use super::{ApiError, ApiResult, credential, decode, hash};
 use serde::Deserialize;
 use serde_json::{Value, json};

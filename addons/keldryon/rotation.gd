@@ -2,12 +2,12 @@
 extends Node
 
 const Client = preload("./operations.gd")
-var _port: int
+var _port: Variant
 var _busy := false
 
 
-func _init(port: int) -> void:
-	_port = port
+func _init(port: Variant) -> void:
+	_port = Client.copy_target(port)
 
 
 func rotate_secret(current: Dictionary, save: Callable) -> Dictionary:

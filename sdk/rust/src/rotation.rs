@@ -1,8 +1,8 @@
 //! Recoverable rotation for one account. Serialize changes per account and
 //! persist the entire record atomically in protected storage.
 use crate::{
-    AuthLoginInput, AuthRegisterOutput, AuthRotateBeginInput, AuthRotateConfirmInput, Error,
-    PlayerClient, PublicClient, is_hex,
+    AuthLoginInput, AuthRegisterOutput, AuthRotateBeginInput, AuthRotateConfirmInput, Error, Https,
+    is_hex,
 };
 use serde::{Deserialize, Serialize};
 use std::io;
@@ -41,26 +41,37 @@ fn denied(e: Error) -> bool {
 pub fn rotate_secret(
     port: u16,
     current: &AuthRegisterOutput,
-    mut save: impl FnMut(&Credentials) -> io::Result<()>,
+    save: impl FnMut(&Credentials) -> io::Result<()>,
 ) -> Result<Rotation, Error> {
-    let client = PlayerClient::new(port, &current.token)?;
-    let proposal = client.auth_rotate_begin(&AuthRotateBeginInput {
-        secret: current.secret.clone(),
-    })?;
-    if proposal.id != current.id
-        || proposal.name != current.name
-        || !is_hex(&proposal.secret, 64)
-        || proposal.secret == current.secret
-    {
-        return Err(Error::new(200, "invalid_response"));
+    Https::loopback(port)?.rotate_secret(current, save)
+}
+
+impl Https {
+    /// Begin a change and save the proposal before confirmation.
+    pub fn rotate_secret(
+        &self,
+        current: &AuthRegisterOutput,
+        mut save: impl FnMut(&Credentials) -> io::Result<()>,
+    ) -> Result<Rotation, Error> {
+        let client = self.player(&current.token)?;
+        let proposal = client.auth_rotate_begin(&AuthRotateBeginInput {
+            secret: current.secret.clone(),
+        })?;
+        if proposal.id != current.id
+            || proposal.name != current.name
+            || !is_hex(&proposal.secret, 64)
+            || proposal.secret == current.secret
+        {
+            return Err(Error::new(200, "invalid_response"));
+        }
+        let pending = PendingRotation {
+            current: current.clone(),
+            next: proposal.secret,
+            expires_at: proposal.expires_at,
+        };
+        save(&Credentials::Pending(pending.clone())).map_err(|_| Error::local("storage"))?;
+        self.resume_rotation(&pending, save)
     }
-    let pending = PendingRotation {
-        current: current.clone(),
-        next: proposal.secret,
-        expires_at: proposal.expires_at,
-    };
-    save(&Credentials::Pending(pending.clone())).map_err(|_| Error::local("storage"))?;
-    resume_rotation(port, &pending, save)
 }
 
 /// Resume exactly one saved proposal. On any error keep the last stored record.
@@ -69,45 +80,56 @@ pub fn rotate_secret(
 pub fn resume_rotation(
     port: u16,
     pending: &PendingRotation,
-    mut save: impl FnMut(&Credentials) -> io::Result<()>,
+    save: impl FnMut(&Credentials) -> io::Result<()>,
 ) -> Result<Rotation, Error> {
-    let current = &pending.current;
-    let client = PlayerClient::new(port, &current.token)?;
-    let confirm = client.auth_rotate_confirm(&AuthRotateConfirmInput {
-        secret: pending.next.clone(),
-    });
-    let (id, name, token, changed) = match confirm {
-        Ok(result) => (result.id, result.name, result.token, true),
-        Err(error) if denied(error) => {
-            let public = PublicClient::new(port)?;
-            let login = |secret: &str| {
-                public.auth_login(&AuthLoginInput {
-                    name: current.name.clone(),
-                    secret: secret.to_owned(),
-                })
-            };
-            let (result, changed) = match login(&pending.next) {
-                Ok(result) => (result, true),
-                Err(error) if denied(error) => (login(&current.secret)?, false),
-                Err(error) => return Err(error),
-            };
-            (result.id, result.name, result.token, changed)
+    Https::loopback(port)?.resume_rotation(pending, save)
+}
+
+impl Https {
+    /// Resume one saved proposal on the same trusted origin.
+    pub fn resume_rotation(
+        &self,
+        pending: &PendingRotation,
+        mut save: impl FnMut(&Credentials) -> io::Result<()>,
+    ) -> Result<Rotation, Error> {
+        let current = &pending.current;
+        let client = self.player(&current.token)?;
+        let confirm = client.auth_rotate_confirm(&AuthRotateConfirmInput {
+            secret: pending.next.clone(),
+        });
+        let (id, name, token, changed) = match confirm {
+            Ok(result) => (result.id, result.name, result.token, true),
+            Err(error) if denied(error) => {
+                let public = self.public()?;
+                let login = |secret: &str| {
+                    public.auth_login(&AuthLoginInput {
+                        name: current.name.clone(),
+                        secret: secret.to_owned(),
+                    })
+                };
+                let (result, changed) = match login(&pending.next) {
+                    Ok(result) => (result, true),
+                    Err(error) if denied(error) => (login(&current.secret)?, false),
+                    Err(error) => return Err(error),
+                };
+                (result.id, result.name, result.token, changed)
+            }
+            Err(error) => return Err(error),
+        };
+        if id != current.id || name != current.name || !is_hex(&token, 64) {
+            return Err(Error::new(200, "invalid_response"));
         }
-        Err(error) => return Err(error),
-    };
-    if id != current.id || name != current.name || !is_hex(&token, 64) {
-        return Err(Error::new(200, "invalid_response"));
+        let account = AuthRegisterOutput {
+            id,
+            name,
+            token,
+            secret: if changed {
+                pending.next.clone()
+            } else {
+                current.secret.clone()
+            },
+        };
+        save(&Credentials::Current(account.clone())).map_err(|_| Error::local("storage"))?;
+        Ok(Rotation { account, changed })
     }
-    let account = AuthRegisterOutput {
-        id,
-        name,
-        token,
-        secret: if changed {
-            pending.next.clone()
-        } else {
-            current.secret.clone()
-        },
-    };
-    save(&Credentials::Current(account.clone())).map_err(|_| Error::local("storage"))?;
-    Ok(Rotation { account, changed })
 }

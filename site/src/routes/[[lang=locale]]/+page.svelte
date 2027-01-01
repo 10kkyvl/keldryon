@@ -92,7 +92,7 @@
         <path fill="#f47b40" d="M4 2H9V3H13V2H16V9H13V10H9V9H4Z" />
         <path fill="#ffcb74" d="M4 2H9V3H4ZM13 2H16V3H13Z" />
       </svg>
-      v{data.version} · {ru ? 'Локальная альфа' : 'Local alpha'}
+      v{data.version} · {ru ? 'Публичная альфа' : 'Public alpha'}
     </a>
     <h1>
       {#if ru}Свой сервер<br />для игры{:else}Self-hosted<br />multiplayer{/if}<span>.</span>

@@ -67,11 +67,11 @@
   {#key item}
     {#if full}
       <p>
-        {lang[2]}{mode === 'guest' && index === 0 ? ' · luaossl' : ''} ·
+        {lang[2]}{item.websocket && index === 0 ? ' · luaossl' : ''} ·
         <a href="{repo}/blob/main/{item.file}">{ru ? 'Файл на GitHub' : 'File on GitHub'}</a>
       </p>
       {@render block(
-        mode === 'guest'
+        item.room
           ? ru
             ? 'Без базы данных'
             : 'No database'

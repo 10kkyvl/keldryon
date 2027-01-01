@@ -14,21 +14,27 @@ FILES = {
     "go": [
         "go.mod",
         "go.sum",
+        "arena.go",
         "client.go",
         "guest.go",
+        "https.go",
         "json.go",
         "operations.go",
         "recovery.go",
         "replay.go",
+        "resume.go",
     ],
     "rust": [
         "Cargo.toml",
         "Cargo.lock",
         "src/lib.rs",
+        "src/arena.rs",
         "src/guest.rs",
+        "src/https.rs",
         "src/operations.rs",
         "src/rotation.rs",
         "src/rpc.rs",
+        "src/resume.rs",
     ],
 }
 
@@ -50,9 +56,10 @@ def build(out: Path, lang: str) -> Path:
     return path
 
 
-def test(out: Path, tag: str) -> None:
+def test(out: Path, tag: str, edge=False) -> None:
     """Use a disposable repository. Never write a tag or a replacement in the real checkout."""
     import alpha
+    import arena_clients
 
     with TemporaryDirectory(prefix="SDK modules ") as tmp:
         work = Path(tmp).resolve()
@@ -96,6 +103,11 @@ def test(out: Path, tag: str) -> None:
         go = work / "game-go"
         go.mkdir()
         shutil.copyfile(ROOT / "sdk/go/examples/guest/main.go", go / "main.go")
+        for name in ("resume", "arena", "edge"):
+            (go / name).mkdir()
+            shutil.copyfile(
+                ROOT / f"sdk/go/examples/{name}/main.go", go / name / "main.go"
+            )
         env = dict(
             os.environ,
             GOWORK="off",
@@ -110,6 +122,9 @@ def test(out: Path, tag: str) -> None:
                 ["mod", "init", "example.org/game"],
                 ["get", MODULE + "@" + tag],
                 ["build", "-o", "game", "."],
+                ["build", "-o", "resume-game", "./resume"],
+                ["build", "-o", "arena-game", "./arena"],
+                ["build", "-o", "edge-game", "./edge"],
             ]:
                 subprocess.run(["go", *args], cwd=go, env=env, check=True, timeout=120)
         finally:
@@ -119,7 +134,11 @@ def test(out: Path, tag: str) -> None:
             )
 
         rust = work / "game-rust"
-        (rust / "src").mkdir(parents=True)
+        (rust / "src/bin").mkdir(parents=True)
+        for name in ("resume", "arena", "edge"):
+            shutil.copyfile(
+                ROOT / f"sdk/rust/examples/{name}.rs", rust / f"src/bin/{name}.rs"
+            )
         shutil.copyfile(ROOT / "sdk/rust/examples/guest.rs", rust / "src/main.rs")
         (rust / "Cargo.toml").write_text(
             '[package]\nname = "game"\nversion = "0.1.0"\nedition = "2024"\n'
@@ -132,7 +151,12 @@ def test(out: Path, tag: str) -> None:
             timeout=180,
         )
         with alpha.start({"KELDRYON_PORT": "0"}) as (port, _, _):
-            for binary in (go / "game", rust / "build/debug/game"):
+            for binary, marker in [
+                (go / "game", b"guest=ok"),
+                (rust / "build/debug/game", b"guest=ok"),
+                (go / "resume-game", b"resume=ok"),
+                (rust / "build/debug/resume", b"resume=ok"),
+            ]:
                 result = subprocess.run(
                     [binary],
                     cwd=work,
@@ -141,5 +165,22 @@ def test(out: Path, tag: str) -> None:
                     check=True,
                     timeout=30,
                 )
-                if b"guest=ok" not in result.stdout.splitlines():
+                if result.stdout.splitlines() != [marker]:
                     raise SystemExit("Installed guest example failed")
+
+        arena_clients.installed(
+            {
+                "go": (work, [go / "arena-game"]),
+                "rust": (work, [rust / "build/debug/arena"]),
+            }
+        )
+
+        if edge:
+            from edge import installed
+
+            installed(
+                {
+                    "go": (work, [go / "edge-game"]),
+                    "rust": (work, [rust / "build/debug/edge"]),
+                }
+            )

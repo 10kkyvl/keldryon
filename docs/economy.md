@@ -33,7 +33,7 @@ Errors return a JSON object such as `{"error":"invalid_input"}`.
 
 ## Storage and recovery
 
-[Migration 0004](../migrations/0004_economy.sql) requires the account schema. The game server supplies the verified winner and match ID to the internal award function. The ledger uses a unique match ID across **all** accounts. Concurrent submissions wait for the first writer. An identical retry succeeds without a second entry. A conflicting winner causes the game transaction to fail. Keep database write access and execution of the SQL function restricted to trusted backend roles.
+[Migration 0004](../migrations/0004_economy.sql) requires the account schema. The game server supplies the verified winner and match ID to the internal award function. A duel accepts a single winner. Team awards require a recorded winning seat and are unique per match and account. Concurrent submissions wait for the first writer. An identical retry succeeds without a second entry. A conflicting winner causes the game transaction to fail. Keep database write access and execution of the SQL function restricted to trusted backend roles.
 
 Balances and scores are derived from the same ledger. Ranking aggregates all eligible entries, so a page limit bounds response size only. The database retains ledger IDs, account and match references, rewards and timestamps across restarts, with no automatic expiry. Authenticated players can see names, account IDs, scores and ranks on the board. Win totals also reveal earned coins under this fixed reward rule. Wallet history remains private to the owner.
 
@@ -50,3 +50,15 @@ A first confirmed win grants one `victory_pin` for the `first_win` achievement. 
 All three operations take `{}`. Clients cannot set a recipient, grant a reward or change it through a profile or save. There is no item transfer, spending or storefront. [Migration 14](../migrations/0014_rules.sql) credits an existing winner only when the winning match agrees with its ledger entry. The earliest matching ledger entry supplies the source. An interrupted response can be reconciled with `match.get`, `wallet.history` and `inventory.history`.
 
 Run `python3 tools/alpha.py extensions` after building. It checks a forged request, a forced grant failure, concurrent winning turns, a repeat after restart and another account's view.
+
+In [team games](team-game.md) each winner receives 10 coins and 1 point. The first win across all games grants a single victory pin. Identify a payout by both match and account. The final board and all payments commit together.
+
+## Read and close a season
+
+Use [`season.top`](../api/season.json) with `{}` for the current UTC calendar month. Send `{"month":"2026-02","limit":10}` for February. The response contains `starts_at`, `ends_at`, `closed` and rows with `rank`, `account_id` and `score`. Pass the last rank as `after` to continue. The default limit is 20, with 1–100 allowed. A future month or invalid format returns 400.
+
+One point goes to each winner in the ledger. The final server write determines the month for the whole match, including all team awards. February includes its first midnight and excludes March 1 at 00:00 UTC. A game started in February and won at that boundary counts only in March. Declined or expired games, losses and accounts disabled at the time of calculation are excluded. Equal scores use ascending account ID.
+
+The first request after a month ends for that month stores the entire ranking, even when a single row was requested. Later account changes, retries and restarts leave those places intact. A new month starts empty. Closing has no prizes and leaves lifetime scores, wallets and history intact. Keep the database clock synchronized. A win dated in an already closed month fails with 409 until the clock is corrected.
+
+[Migration 24](../migrations/0024_competition.sql) uses the earliest recorded award as the finish time for older completed matches. Back up finish times and results with the ledger. After building, run `python3 -B tools/seasons.py` on the local PostgreSQL 16 tools to check boundary times and retries on disposable data.

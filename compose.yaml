@@ -51,6 +51,10 @@ services:
     environment:
       KELDRYON_CONTAINER: "1"
       KELDRYON_ADMIN_TOKEN:
+      KELDRYON_RATE_LIMITS: "${KELDRYON_RATE_LIMITS:-0}"
+      KELDRYON_ARENA_RESUME: "${KELDRYON_ARENA_RESUME:-0}"
+      KELDRYON_METRICS: "${KELDRYON_METRICS:-0}"
+      KELDRYON_TRUSTED_PROXY:
       APP_DB: ${APP_DB:-keldryon}
     entrypoint: [/bin/sh, -ec]
     command:

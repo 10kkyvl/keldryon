@@ -5,16 +5,16 @@ local k = { null = codec.null, array = codec.array }
 
 local codes = {
     invalid_input = true, unauthorized = true, forbidden = true, admin_disabled = true,
-    not_found = true, conflict = true, object_limit = true, too_large = true,
+    not_found = true, ticket_expired = true, conflict = true, object_limit = true, too_large = true,
     json_required = true, rate_limited = true, not_owner = true, region_unavailable = true,
     capacity_full = true, budget_exceeded = true, queue_full = true,
     database_disabled = true, unavailable = true,
 }
 
-local function rpc(port, token, name, spec, input)
+local function rpc(port, token, name, spec, input, deadline)
     local body = codec.encode(input, spec.input, 16384)
     if not body then wire.stop("invalid_input") end
-    local status, raw = wire.exchange(port, wire.deadline(), "/v1/rpc/" .. name, token, body)
+    local status, raw = wire.exchange(port, deadline or wire.deadline(), "/v1/rpc/" .. name, token, body)
     local result = codec.decode(raw)
     if status == 200 and codec.matches(result, spec.output) then return result end
     if status >= 400 and status < 600 and codec.matches(result, { error = "string" })
@@ -38,8 +38,11 @@ end
 
 ---@class Keldryon.Client
 ---@field call fun(self: Keldryon.Client, name: string, input: table): table?, Keldryon.Error?
-local function client(port, role, token)
-    if not wire.port(port) then return nil, wire.failure("invalid_port") end
+local function client(port, role, token, deadline)
+    if not wire.destination(port) then return nil, wire.failure("invalid_port") end
+    if (role == "admin" or role == "server") and not wire.port(port) then
+        return nil, wire.failure("invalid_operation")
+    end
     if not valid(role, token) then return nil, wire.failure("invalid_credentials") end
 
     -- Keep the bearer, destination and role out of the public table.
@@ -47,7 +50,7 @@ local function client(port, role, token)
     function result:call(name, input)
         local spec = operations[name]
         if not spec or spec.role ~= role then return nil, wire.failure("invalid_operation") end
-        return wire.try(rpc, port, token, name, spec, input)
+        return wire.try(rpc, port, token, name, spec, input, deadline)
     end
     for name, spec in pairs(operations) do
         if spec.role == role then
@@ -57,6 +60,13 @@ local function client(port, role, token)
         end
     end
     return result
+end
+
+---Use the returned handle instead of a port for HTTPS and WSS.
+---@param origin string
+---@param ca_file string Path to a trusted PEM CA bundle.
+function k.https(origin, ca_file)
+    return wire.try(wire.https, origin, ca_file)
 end
 
 ---@return Keldryon.Public?, Keldryon.Error?
@@ -162,6 +172,82 @@ end
 ---@return Keldryon.Guest?, Keldryon.Error?
 function k.open_guest(port)
     return require("keldryon.guest").open(port)
+end
+
+---@return Keldryon.RecoverableGuest?, Keldryon.Error?
+function k.open_recoverable_guest(port)
+    return require("keldryon.guest").open_recoverable(port)
+end
+
+---@return Keldryon.Arena?, Keldryon.Error?
+function k.open_arena(match_id, ticket, ports)
+    if type(ticket) ~= "table" or type(ports) ~= "table" then return nil, wire.failure("invalid_input") end
+    local port = rawget(ports, rawget(ticket, "server"))
+    if port == nil then return nil, wire.failure("unknown_server") end
+    for _, value in next, ports do
+        if not wire.port(value) then return nil, wire.failure("invalid_port") end
+    end
+    return require("keldryon.arena").open(port, rawget(ticket, "ticket"), match_id, false)
+end
+
+---@return Keldryon.Arena?, Keldryon.Error?
+function k.open_active_arena(port, token, match_id)
+    return require("keldryon.arena").open(port, token, match_id, true)
+end
+
+function k.open_arena_https(match_id, ticket, nodes)
+    local _, err = wire.try(wire.trusted, nodes)
+    if err then return nil, err end
+    if type(ticket) ~= "table" then return nil, wire.failure("invalid_input") end
+    local dest = rawget(nodes, rawget(ticket, "server"))
+    if not dest then return nil, wire.failure("unknown_server") end
+    return require("keldryon.arena").open(dest, rawget(ticket, "ticket"), match_id, false)
+end
+
+local function move_https(nodes, entry, token, move)
+    wire.trusted(nodes)
+    if not codec.matches(move, operations["match.move"].input) then wire.stop("invalid_input") end
+    local seen, deadline = {}, wire.deadline()
+    local function player(id)
+        local dest = rawget(nodes, id)
+        if not dest then wire.stop("unknown_node") end
+        return assert(client(dest, "player", token, deadline))
+    end
+    local node, key = entry, { match_id = move.match_id }
+    for _ = 1, 6 do
+        local current = player(node)
+        if seen[node] then wire.stop("route_loop") end
+        seen[node] = true
+        local route = assert(current:match_route(key))
+        if route.node ~= node then wire.stop("unknown_node") end
+        if route.owner == k.null or route.owner == node then
+            local reply, err = current:match_move(move)
+            if reply then
+                if reply.match_id ~= key.match_id or reply.version ~= move.version + 1 then
+                    wire.stop("invalid_response")
+                end
+                return { snapshot = reply, source = "reply" }
+            end
+            if err.code ~= "transport" and err.code ~= "timeout" and err.code ~= "unavailable" then
+                error(err, 0)
+            end
+            local snapshot = assert(player(entry):match_get(key))
+            if snapshot.match_id ~= key.match_id or snapshot.version < move.version then
+                wire.stop("invalid_response")
+            end
+            if snapshot.version == move.version and snapshot.state == "playing" then
+                wire.stop("outcome_unknown")
+            end
+            return { snapshot = snapshot, source = "snapshot" }
+        end
+        node = route.owner
+    end
+    wire.stop("route_limit")
+end
+
+---Follow trusted owners. A lost reply permits only a read of the committed state.
+function k.routed_move_https(nodes, entry, token, move)
+    return wire.try(move_https, nodes, entry, token, move)
 end
 
 return k

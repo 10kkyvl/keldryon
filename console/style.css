@@ -234,3 +234,14 @@ li { padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; white-
   #cases td::before { flex-shrink: 0; }
   .tabs { column-gap: 18px; }
 }
+
+#incidents > p { margin-top: 20px; }
+#incidentFilter, #incidents .pages { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+#incidentFilter { margin: 14px 0 20px; }
+#incidentFilter label { flex: 1 1 210px; font-size: 14px; min-width: 0; }
+#incidentFilter input, #incidentFilter select { display: block; margin-top: 5px; }
+#incidents .pages { align-items: center; }
+#incidentPage { margin-right: auto; }
+#incidentRows button { font: 13px/1.5 var(--mono); max-width: 21ch; }
+#incidentRows td { overflow-wrap: anywhere; }
+#incidentRows small { margin: 0; display: block; }

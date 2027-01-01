@@ -96,3 +96,29 @@ python3 -B tools/byos.py --test
 ```
 
 The drill signs two labels for the same debug build using disposable keys. It checks real CLI invocations, permission and command denials, tampering, replay, audit, rollback and direct loopback startup after revocation. It simulates a privileged identity and an interruption after a real switch before completion is recorded. It does not test power loss, cross-version compatibility or a remote service.
+
+## Keep playing without the panel
+
+Revoke the handoff as above before operating independently. Keep the signed installation, private database access and [verified backups](recovery.md) under studio control. Run the game directly. The game account handles game data, the release account selects signed builds. Keep their permissions separate.
+
+When the panel returns, discard queued commands. As the owner, compare the panel's last known release labels before considering any change. Here the panel expected `1.0.0` and no rollback target. If it expected one, supply its label with `--previous`.
+
+```sh
+python3 -B tools/byos.py compare "$workspace" 1.0.0
+```
+
+After a local update to `1.1.0` with `1.0.0` available for rollback, expect `{"differences": ["current", "previous"]}`. Only changed field names appear. An empty list means both labels agree. Review any differences privately using `releases.py status`. The comparison requires revoked access. It keeps that access revoked and never dispatches commands. To delegate again, start with a fresh enrollment and a newly reviewed plan.
+
+With the build above and [PostgreSQL 16 tools](../CONTRIBUTING.md), rehearse the outage.
+
+```sh
+python3 -B tools/byos.py --offline-test
+```
+
+Expect `Offline operation OK`. The local drill runs a match after revocation, performs a signed owner update, restarts, restores a backup and restarts again. New sign-ins can finish another game for a total of 20 coins and 2 points. A stale rollback is refused. Both release labels use the same executable. The drill simulates the returning panel locally, with no external service or measured outage duration.
+
+## Replace one worker
+
+Use the [two-worker rehearsal](upgrade.md#update-one-worker-on-an-unchanged-schema) for a compatible release. Keep the peer running. Inspect the signed selection and exact schema first. Drain the target, let its current match finish and stop it. Verify a fresh backup before switching. After an interruption, inspect `releases.py status`, the receipt and manifest before retrying. If the intended build is already selected, continue with startup checks.
+
+A failed startup must leave the worker drained. Correct the problem or [select the previous signed release](releases.md) on the same compatible database. Check readiness and read a known result and the latest save before resuming the current generation. Keep the existing database so the peer's writes survive.

@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const { key, player } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+const { key, player, expected } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 const url = "http://127.0.0.1:" + process.argv[2] + "/console/";
 
 async function exercise(browser) {
@@ -47,6 +47,10 @@ async function exercise(browser) {
   await get("staffTab").click();
   const support = await issue("support");
   const operator = await issue("operator");
+  for (const role of ["dispatcher", "identity"]) {
+    await issue(role);
+    await revoke(role);
+  }
 
   await get("logout").click();
   await login(operator, "operator");
@@ -62,7 +66,71 @@ async function exercise(browser) {
   assert.equal(await get("cases").locator("bdi").textContent(), "<b>synthetic</b>");
   assert.equal(await get("cases").locator("b").count(), 0);
 
-  // Revoke from a second session while the first still has a visible report.
+  await get("incidentsTab").click();
+  await idle();
+  await get("incidentAction").selectOption("admin.access");
+  await page.click("#incidentFilter button.primary");
+  await idle();
+  const downloads = [];
+  page.on("download", file => downloads.push(file));
+  const all = [];
+  for (const count of [50, 2]) {
+    const ready = page.waitForEvent("download");
+    await get("exportIncidents").click();
+    const file = await ready;
+    const data = JSON.parse(await require("node:fs/promises").readFile(await file.path(), "utf8"));
+    await file.delete();
+    assert.equal(data.events.length, count);
+    assert.equal(data.next, count === 50 ? data.events.at(-1).id : null);
+    all.push(...data.events);
+    await idle();
+    if (count === 50) {
+      await get("nextIncidents").click();
+      await idle();
+    }
+  }
+  assert.deepEqual(all, expected);
+  await get("prevIncidents").click();
+  await idle();
+  await get("incidentRows").locator("button").first().click();
+  await idle();
+  assert.equal(await get("operationId").inputValue(), expected[0].operation_id);
+  assert.equal(await get("incidentRows").locator("tr").count(), 2);
+  assert.ok((await get("incidentRows").textContent()).includes("attempt"));
+
+  // Sign out after the server has answered but before the export reaches the page.
+  let resume;
+  const paused = new Promise(resolve => { resume = resolve; });
+  let intercepted;
+  const captured = new Promise(resolve => { intercepted = resolve; });
+  await page.route("**/admin.incidents", async route => {
+    const response = await route.fetch();
+    intercepted();
+    await paused;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  await get("exportIncidents").click();
+  await captured;
+  await get("logout").click();
+  resume();
+  await page.unrouteAll({ behavior: "wait" });
+  assert.equal(await get("incidentRows").textContent(), "");
+  assert.equal(await get("operationId").inputValue(), "");
+  await login(operator, "operator");
+  await get("incidentsTab").click();
+  await idle();
+  assert.equal(downloads.length, 2);
+
+  // Keep both a visible report and an exportable page in separate windows.
+  const reports = await browser.newPage();
+  reports.setDefaultTimeout(5000);
+  await reports.goto(url);
+  await reports.fill("#token", operator);
+  await reports.click("#login button");
+  await reports.click("#reportsTab");
+  await reports.waitForSelector("#cases bdi");
+
+  // Revocation after reading a page must block the next download.
   const owner = await browser.newPage();
   owner.setDefaultTimeout(5000);
   await owner.goto(url);
@@ -72,15 +140,21 @@ async function exercise(browser) {
   await owner.locator("#grants tr").filter({ hasText: "operator" }).locator("button").click();
   await owner.click("#confirm");
   await owner.waitForSelector("#grants tr:has-text('operator')", { state: "detached" });
-  await get("refresh").click();
+  await get("exportIncidents").click();
   await get("token").waitFor();
+  assert.equal(downloads.length, 2);
+  assert.equal(await get("incidentRows").textContent(), "");
   assert.equal(await get("cases").textContent(), "");
   assert.equal(await get("rows").textContent(), "");
   assert.equal(await get("list").textContent(), "");
+  await reports.click("#refresh");
+  await reports.waitForSelector("#token");
+  assert.equal(await reports.locator("#cases").textContent(), "");
+  await reports.close();
   await owner.close();
 
   await login(support, "support");
-  for (const id of ["reportsTab", "staffTab"]) assert.ok(await get(id).isHidden());
+  for (const id of ["reportsTab", "staffTab", "incidentsTab"]) assert.ok(await get(id).isHidden());
   await page.getByRole("button", { name: player }).click();
   await get("details").waitFor();
   for (const id of ["access", "revoke"]) assert.ok(await get(id).isHidden());
@@ -96,7 +170,12 @@ async function exercise(browser) {
 
   await get("logout").click();
   await login(key, "owner");
-  await page.setViewportSize({ width: 375, height: 800 });
+  await get("incidentsTab").click();
+  await idle();
+  for (const width of [1024, 768, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   await get("reportsTab").click();
   await get("cases").locator("bdi").waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

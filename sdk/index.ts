@@ -54,7 +54,7 @@ export class RpcError extends Error {
 
 // Never copy arbitrary server text into exceptions, even from the error field.
 const serverCodes = new Set([
-  "invalid_input", "unauthorized", "forbidden", "admin_disabled", "not_found",
+  "invalid_input", "unauthorized", "forbidden", "admin_disabled", "not_found", "ticket_expired",
   "conflict", "object_limit", "too_large", "json_required", "rate_limited",
   "not_owner", "region_unavailable", "capacity_full", "budget_exceeded", "queue_full", "database_disabled", "unavailable",
 ]);
@@ -147,11 +147,34 @@ function bindMethods<K extends Operation>(base: Client<K>, role: Role): Sdk<K> {
   return Object.assign(base, groups) as Sdk<K>;
 }
 
+/** A local port or an explicit HTTPS origin from the game's configuration. */
+export type Endpoint = number | string;
+
+export function origin(endpoint: Endpoint): string {
+  if (typeof endpoint === "number" && Number.isInteger(endpoint) && endpoint >= 1 && endpoint <= 65535) {
+    return "http://127.0.0.1:" + endpoint;
+  }
+  if (typeof endpoint === "string" && endpoint.length <= 267) {
+    const fields = /^https:\/\/([a-zA-Z0-9.-]+)(?::([1-9][0-9]{0,4}))?$/.exec(endpoint);
+    const host = fields?.[1];
+    if (host && host.length <= 253 && Number(fields[2] ?? "443") <= 65535
+        && host.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) {
+      try {
+        const url = new URL(endpoint);
+        // Reject noncanonical IP spellings and alternate authority syntax.
+        if (url.hostname === host.toLowerCase()) return url.origin;
+      } catch { /* Report the same error for every invalid destination. */ }
+    }
+  }
+  throw new RpcError(0, "invalid_port");
+}
+
 function client<Allowed extends Operation>(
-  port: number, role: Role, token?: string, deadline?: AbortSignal,
+  port: Endpoint, role: Role, token?: string, deadline?: AbortSignal,
 ): Sdk<Allowed> {
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new RpcError(0, "invalid_port");
+  const base = origin(port);
+  if (typeof port === "string" && (role === "admin" || role === "server")) {
+    throw new RpcError(0, "invalid_operation");
   }
   const format = role === "server" ? /^arena_[a-f0-9]{64}$/ : role === "player" ? /^[a-f0-9]{64}$/ : /^[A-Za-z0-9_-]{32,128}$/;
   if (role !== "public" && (typeof token !== "string" || !format.test(token))) {
@@ -172,7 +195,7 @@ function client<Allowed extends Operation>(
       let status = 0;
       let text: string;
       try {
-        const response = await fetch(`http://127.0.0.1:${port}/v1/rpc/${operation}`, {
+        const response = await fetch(`${base}/v1/rpc/${operation}`, {
           method: "POST", headers, body, signal,
           credentials: "omit", cache: "no-store", redirect: "error",
         });
@@ -199,11 +222,11 @@ function client<Allowed extends Operation>(
   }, role);
 }
 
-export function publicClient(port: number): Sdk<Public> {
+export function publicClient(port: Endpoint): Sdk<Public> {
   return client(port, "public");
 }
 
-export function playerClient(port: number, token: string, deadline?: AbortSignal): Sdk<Player> {
+export function playerClient(port: Endpoint, token: string, deadline?: AbortSignal): Sdk<Player> {
   return client(port, "player", token, deadline);
 }
 

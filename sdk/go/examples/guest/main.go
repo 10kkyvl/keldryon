@@ -13,6 +13,7 @@ import (
 )
 
 func run(ctx context.Context, port int) (err error) {
+	started := time.Now()
 	host, err := keldryon.OpenGuest(ctx, port)
 	if err != nil {
 		return err
@@ -59,6 +60,9 @@ func run(ctx context.Context, port int) (err error) {
 		if message != expected {
 			return errors.New("unexpected delivery")
 		}
+	}
+	if os.Getenv("MEASURE_GUEST") == "1" {
+		fmt.Println(time.Since(started).Microseconds())
 	}
 	if err := peer.Leave(ctx); err != nil {
 		return err

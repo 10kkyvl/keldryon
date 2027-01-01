@@ -32,13 +32,15 @@ Use only synthetic data. The script stops the server and removes its temporary d
 
 ## Studio operation, cluster and capacity drills
 
-Build the current debug server and use PostgreSQL 16, including `createdb`, `pg_dump` and `pg_restore`. On a non-root Unix account with Python SQLite and `/usr/bin/openssl` run
+Build the current debug server and use PostgreSQL 16, including `createdb`, `pg_dump` and `pg_restore`. Choose a build with zlib to [verify compressed Compose dumps](docs/recovery.md#check-a-backup-on-a-schedule). On a non-root Unix account with Python SQLite and `/usr/bin/openssl` run
 
 ```sh
 python3 tools/releases.py --test
 python3 tools/byos.py --test
 python3 tools/recovery.py
 python3 tools/failover.py
+python3 -B tools/match_recovery.py
+python3 -B tools/admission.py
 python3 tools/projects.py
 ```
 
@@ -73,7 +75,22 @@ python3 -B tools/godot.py --require-engine
 python3 -B tools/console_roles.py
 ```
 
-The [guest client](docs/sdk.md) uses Node 26. The expiry check waits out a real unused ticket. The SDK check covers installed and current clients, slots and inbox delivery. The [Godot check](docs/godot.md) requires Godot 4.8 stable or 4.7.2 on PATH or an explicit `--engine` path. The optional console drill needs Node with Playwright and its Chromium browser. Set `CHROMIUM_EXECUTABLE` to use a trusted local Chromium. It uses a temporary database and headless browser.
+The [guest client](docs/sdk.md) uses Node 26. The expiry check waits out a real unused ticket. The same harness runs a local TCP relay that fragments responses and drops part of an echo. Expect the same cursors as the control on two interrupted runs. No system network settings change. `cargo test --locked demo::resume` covers concurrent claims and rejoining between rooms. Run `cargo test --locked rooms::limits` for byte limits, `cargo test --locked rooms::restore_tests` for reservation deadlines and `cargo test --locked admission` for the source window. The SDK check covers installed and current clients, slots and inbox delivery. The [Godot check](docs/godot.md) requires Godot 4.8 stable or 4.7.2 on PATH or an explicit `--engine` path. The optional console drill needs Node with Playwright and its Chromium browser. Set `CHROMIUM_EXECUTABLE` to use a trusted local Chromium. It uses a temporary database and headless browser.
+
+### Exercise Keycloak sign-in
+
+Build the debug server first. Use a local Docker engine, the PostgreSQL 16 tools above and Node.js 26. In a fresh shell from the checkout, install a separate test browser. The drill installs the [example](examples/oidc/bridge.mjs) from its npm lockfile in a temporary directory.
+
+```sh
+docker pull quay.io/keycloak/keycloak:26.8.4
+browser=$(mktemp -d)
+export PLAYWRIGHT_BROWSERS_PATH="$browser/binaries"
+npm install --prefix "$browser" --ignore-scripts --no-audit --no-fund --no-save playwright@1.66.1
+"$browser/node_modules/.bin/playwright" install --only-shell chromium
+NODE_PATH="$browser/node_modules" python3 -B tools/oidc.py
+```
+
+The [sign-in drill](docs/auth.md) runs a disposable local provider and synthetic users. No public identity account or provider application registration is needed. After the check discard the temporary browser package directory. Keep the example dependencies out of the server image.
 
 ## Workers, login and dedicated games
 
@@ -104,6 +121,9 @@ cargo build --locked
 python3 -B tools/examples.py
 python3 -B tools/examples.py --sdk --engine godot
 python3 -B tools/examples.py --guest --engine godot
+python3 -B tools/examples.py --resume --engine godot
+python3 -B tools/arena_clients.py --engine godot
+python3 -B tools/player_session.py --engine godot
 python3 -B tools/examples.py --replay --engine godot
 python3 -B tools/examples.py --rotation --engine godot
 (cd sdk/lua && lua test.lua)
@@ -111,7 +131,7 @@ python3 -B tools/examples.py --rotation --engine godot
 (cd sdk/rust && cargo test --locked && cargo clippy --all-targets --locked -- -D warnings)
 ```
 
-The first launcher run exercises four direct HTTP examples. The other runs check profile persistence, WebSocket exchange, one receipt per repeated save and recovery after interrupted credential storage. Use a path in place of `godot` if needed. To run one SDK, pass `lua`, `ts`, `go`, `rust` or `godot` after the mode. Without `--engine` a multi-client run omits Godot. All persistent runs check that no sessions remain.
+The first launcher run exercises four direct HTTP examples. The other runs check profile persistence, WebSocket exchange, one receipt per repeated save and recovery after interrupted credential storage. Use a path in place of `godot` if needed. To run one SDK, pass `lua`, `ts`, `go`, `rust` or `godot` after the mode. Only `tools/examples.py` omits Godot on a multi-client run without `--engine`. Both Arena and sign-in checks use `godot` from PATH by default. All persistent runs check that no sessions remain.
 
 The five SDKs ship as source in this repository and as [GitHub release packages](docs/packages.md). Use the full checkout for client development. The Rust client has its own Cargo manifest and lockfile. Its crate is separate from the server package. Keep generated artifacts in Git. Run `python3 -B sdk/generate.py` after editing `api/*.json`. The generators share `sdk/roles.py`. The TypeScript factories build named methods from the generated scopes. Run `python3 -B sdk/generate.py --check` to detect stale output and `python3 -B tools/compat.py --test` to verify the installed contract.
 
@@ -121,7 +141,7 @@ After installing the site dependencies run `(cd site && node test-calls.mjs)` an
 
 Use the same version in both Cargo manifests and lockfiles, the README and the changelog. Tags are `vMAJOR.MINOR.PATCH`, optionally followed by `-alpha.N`, `-beta.N` or `-rc.N`. Use the matching Cargo version including any prerelease suffix. The current Go import path supports major versions 0 and 1. Regenerate with `python3 -B sdk/generate.py` after changing RPCs, the Godot client scripts or the license. This also updates the installable `addons/keldryon` folder.
 
-Rehearse in a full checkout with the five client toolchains above, LuaRocks, Lua 5.4 development headers, unzip and Git. Install the site dependencies once as described below. Choose a new output directory. If Godot is outside PATH, append `--engine PATH`.
+Rehearse in a full checkout with the five client toolchains above, PostgreSQL 16 for installed Arena clients, LuaRocks, Lua 5.4 development headers, unzip and Git. Install the site dependencies once as described below. Choose a new output directory. If Godot is outside PATH, append `--engine PATH`.
 
 ```sh
 cargo build --locked
@@ -157,3 +177,44 @@ Open the printed local address under `/keldryon/`. Restart preview after rebuild
 - Commit sources and the npm lockfile. The [workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/check.yml) checks pull requests and pushes. The [Pages workflow](https://github.com/10kkyvl/keldryon/blob/main/.github/workflows/pages.yml) runs on the default branch and consumes the tested artifact from that specific successful run. Only the current main revision in the upstream repository can publish `site/build` to GitHub Pages after both CI jobs pass. A published release at that revision also refreshes Pages after its SDK upload. Older releases keep their own guides without rolling back the site. A failed check leaves the existing site in place. To roll back a published change, revert the affected source commit and pass the same checks. After deployment run `node smoke.mjs --published` from `site/`.
 
 Website assets include locally served fonts and icons. Their notices ship with the generated site. Keep the site free of credentials, telemetry and real player data.
+
+## Interrupted games and operator checks
+
+With the debug build and disposable PostgreSQL 16 run `python3 -B tools/lobby_room.py` for revocation, `python3 -B tools/arena_rejoin.py` for a replacement worker and `python3 -B tools/assignment.py` for lost dispatcher replies. Run `python3 -B tools/metrics.py` for a blocked database pool, a controlled game lock, disabled diagnostics and bounded output. CI runs `python3 -B tools/soak.py --smoke`. For the [ten-minute load check](docs/benchmarks.md) build with `cargo build --release --locked` and run `python3 -B tools/soak.py`.
+
+## Network and team game checks
+
+Build the debug binary first and set up PostgreSQL 16 as above. Use LuaSec 1.2+ (lua-sec on Ubuntu) for TLS with Lua 5.4. The Rust SDK also needs a C compiler and, depending on the target, CMake. The proxy drill needs OpenSSL 3 and Docker. Preload the two test images from the [gateway guide](docs/gateway.md). Replace godot with the engine path as needed.
+
+```sh
+python3 -B tools/custom_rules.py
+python3 -B tools/team_game.py
+python3 -B tools/arena_load.py --smoke
+python3 -B tools/edge.py --engine godot
+python3 -B tools/sdk_release.py --out /tmp/keldryon-sdk-check --engine godot --edge
+```
+
+Use a fresh output directory. The last command exercises locally installed SDKs with TLS. The team game checks all four players and both reward ledgers after restart. The rules example builds a separate Rust project. For the [32-match workload](docs/multiload.md), run cargo build --release --locked and python3 -B tools/arena_load.py. The [two-host drill](docs/failover.md) is opt-in. It copies the chosen binary to a dedicated SSH test account and starts one temporary worker there. Run it only on hosts authorized for this test. CI stays local.
+
+Use `python3 -B tools/matchmaking.py` for the fixed-seed policy comparison and its live PostgreSQL control. Keep latency eligibility and the distinction between the measured and FIFO queues in sync with the [team protocol](docs/team-game.md).
+
+## Rehearse a studio install
+
+After `cargo build --locked`, use the same disposable PostgreSQL 16 tools as above. Run the source diagnostics from a directory containing the checked-out SDK definitions. The first-game exercise additionally needs Go 1.26. The guest demo still requires only Rust.
+
+```sh
+python3 -B tools/doctor.py --test
+python3 -B tools/first_game.py
+python3 -B tools/incidents.py
+python3 -B tools/player_data.py --test
+python3 -B tools/seasons.py
+python3 -B tools/tournaments.py
+python3 -B tools/spectators.py
+python3 -B tools/verify_backup.py --test
+python3 -B tools/byos.py --offline-test
+python3 -B tools/node_upgrade.py
+```
+
+Run the [previous-client check](docs/upgrade.md) with full Git history and all five toolchains. Compare the [component report](docs/releases.md) with the candidate, including the image built from this checkout. CI keeps both reports outside the release downloads. No production installation is changed. The isolated two-worker rehearsal keeps the schema fixed and tests two signed labels on a single build. It cannot replace the separate upgrade between different binaries.
+
+For the optional C# preview, use a checkout, .NET 10 and Godot 4.8. Run `python3 -B sdk/generate_unity.py --check` and `python3 -B tools/unity.py --engine godot`. A headless .NET game is separate from the Unity Editor test in the [SDK guide](docs/sdk.md). This package is outside the five release SDKs.

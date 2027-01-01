@@ -17,3 +17,9 @@ Find the matching checkout and read [Godot setup](https://10kkyvl.github.io/keld
 If the engine is missing, report the missing run explicitly. Generation alone only checks bindings. Return the scene path, engine version, observed outcome and any unverified steps.
 
 For native guest rooms use sdk/guest.gd and run `python3 -B tools/examples.py --guest godot`. For interrupted credential storage use sdk/rotation.gd and `--rotation godot`. Inspect the data or error field even after HTTP 200.
+
+To restore a seat, run `python3 -B tools/examples.py --resume godot`. Use `await guest.open(port, true)` and `await guest.resume()` after a disconnect. Read each echo. On `guest.gap` ask the game for a full snapshot.
+
+For Arena run `python3 -B tools/arena_clients.py godot --engine godot`. Read the terminal state before closing. A failed WebSocket upgrade can surface as `transport` on Godot. Check ticket expiry at `arena.ticket` and verify the durable result with `match.get`.
+
+For native Godot 4.8 pass `Client.https(origin, ca)` to the client and socket helpers. Keep certificate checks enabled. Test `python3 -B tools/edge.py --engine godot --only godot` after preparing the [gateway fixture](https://10kkyvl.github.io/keldryon/docs/gateway/).

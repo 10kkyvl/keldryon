@@ -65,10 +65,16 @@ export function operationExamples(method) {
 
 function program(file, i, mode) {
   const id = languages[i];
-  const flag = mode === 'http' ? '' : ' --' + mode;
-  const command = 'cargo build --locked\npython3 -B tools/examples.py' + flag + ' ' + id;
+  const script = {
+    arena: 'arena_clients.py',
+    edge: 'edge.py --engine godot --only',
+    session: 'player_session.py',
+    http: 'examples.py'
+  }[mode] ?? ('examples.py --' + mode);
+  const command = 'cargo build --locked\npython3 -B tools/' + script + ' ' + id;
   const text = readFileSync('../' + file, 'utf8').trimEnd();
-  return { ...snippet(text, syntax[i]), file, command: snippet(command, 'sh') };
+  const room = mode === 'guest' || mode === 'resume';
+  return { ...snippet(text, syntax[i]), file, room, websocket: room || mode === 'arena' || mode === 'edge', command: snippet(command, 'sh') };
 }
 
 export function programs(scenario) {

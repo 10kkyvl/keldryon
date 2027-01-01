@@ -1,6 +1,6 @@
 //! Persistent two-player matchmaking and the twelve-spark duel.
-use super::rules::{Ruleset, Turn};
-use super::{ApiError, ApiResult, cluster, decode, lease};
+use super::rules::Ruleset;
+use super::{ApiError, ApiResult, cluster, decode, lease, match_recovery};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_postgres::Transaction;
@@ -53,7 +53,7 @@ struct Move {
     take: i32,
 }
 
-fn check_id(id: i64) -> Result<(), ApiError> {
+pub(super) fn check_id(id: i64) -> Result<(), ApiError> {
     if (1..=MAX_SAFE_INTEGER).contains(&id) {
         Ok(())
     } else {
@@ -64,12 +64,13 @@ fn check_id(id: i64) -> Result<(), ApiError> {
 // One transaction lock orders queue and match mutations, including lobby challenges.
 // In particular, a join cannot race a turn which renews a nearly expired deadline.
 pub(super) async fn lock(tx: &Transaction<'_>) -> Result<(), ApiError> {
+    let _wait = crate::metrics::LOCK.start();
     tx.batch_execute("SELECT pg_advisory_xact_lock(384271, 5)")
         .await?;
     Ok(())
 }
 
-async fn check_free(tx: &Transaction<'_>, players: &[i64]) -> Result<(), ApiError> {
+pub(super) async fn check_free(tx: &Transaction<'_>, players: &[i64]) -> Result<(), ApiError> {
     tx.execute(
         "DELETE FROM keldryon.game_queue q WHERE deadline <= statement_timestamp()
             OR EXISTS (SELECT FROM keldryon.accounts a WHERE a.id = q.account_id AND a.disabled)",
@@ -79,6 +80,10 @@ async fn check_free(tx: &Transaction<'_>, players: &[i64]) -> Result<(), ApiErro
     let busy = tx
         .query_one(
             "SELECT EXISTS (SELECT FROM keldryon.game_queue WHERE account_id = ANY($1))
+             OR EXISTS (SELECT FROM keldryon.team_queue q JOIN keldryon.party_members p USING(party_id)
+                        WHERE p.account_id = ANY($1) AND q.deadline > statement_timestamp())
+             OR EXISTS (SELECT FROM keldryon.team_seats s JOIN keldryon.matches m USING(match_id)
+                        WHERE s.account_id = ANY($1) AND m.deadline > statement_timestamp())
              OR EXISTS (SELECT FROM keldryon.matches
                         WHERE (first_id = ANY($1) OR second_id = ANY($1))
                           AND deadline > statement_timestamp())",
@@ -91,15 +96,17 @@ async fn check_free(tx: &Transaction<'_>, players: &[i64]) -> Result<(), ApiErro
     Ok(())
 }
 
-enum Source {
+pub(super) enum Source {
+    Team(i64),
     Lobby(i64),
+    Tournament,
     Ticket(i64, Ruleset),
 }
 
-// Both paths hold the game lock and the participants' account locks. A wait
+// All paths hold the game lock and the participants' account locks. A wait
 // can outlast presence or a ticket. Use one clock for eligibility, capacity
 // (including the UTC period) and the new ready deadline.
-async fn create(
+pub(super) async fn create(
     tx: &Transaction<'_>,
     first: i64,
     second: i64,
@@ -109,8 +116,10 @@ async fn create(
     node: &str,
 ) -> Result<Option<i64>, ApiError> {
     let (lobby, ticket, ruleset) = match source {
-        Source::Lobby(id) => (Some(id), None, Ruleset::Sparks),
-        Source::Ticket(id, rules) => (None, Some(id), rules),
+        Source::Lobby(id) => (Some(id), None, Some(Ruleset::Sparks.key())),
+        Source::Team(id) => (None, Some(id), None),
+        Source::Tournament => (None, None, Some(Ruleset::Sparks.key())),
+        Source::Ticket(id, rules) => (None, Some(id), Some(rules.key())),
     };
     let row = tx
         .query_one(
@@ -122,6 +131,12 @@ async fn create(
                 (SELECT count(*) = 2 FROM keldryon.lobby_members
                  WHERE lobby_id = $4 AND account_id IN ($1, $2)
                    AND heartbeat_at > statement_timestamp() - interval '30 seconds')
+            -- Tournament admission rechecks the slot deadline when linking
+            -- the match, rolling back this entire transaction on expiry.
+            WHEN $5::bigint IS NULL THEN true
+            WHEN $6::text IS NULL THEN EXISTS (
+                SELECT FROM keldryon.team_queue WHERE queue_id=$5 AND deadline>statement_timestamp()
+            )
             ELSE EXISTS (
                 SELECT FROM keldryon.game_queue
                 WHERE queue_id = $5 AND account_id = $1 AND deadline > statement_timestamp()
@@ -140,7 +155,7 @@ async fn create(
             SELECT $1, $2, $3 FROM admission
             WHERE eligible AND NOT at_capacity AND (NOT clustered OR free > 0) RETURNING match_id
         ), pinned AS (
-            INSERT INTO keldryon.match_rules(match_id, ruleset) SELECT match_id, $6 FROM created
+            INSERT INTO keldryon.match_rules(match_id, ruleset) SELECT match_id, $6 FROM created WHERE $6 IS NOT NULL
         ), assigned AS (
             INSERT INTO keldryon.match_leases(match_id, owner, epoch, expires_at, region)
             SELECT match_id, node, 1, expires_at, region FROM created CROSS JOIN admission
@@ -148,7 +163,7 @@ async fn create(
         )
         SELECT eligible, clustered AND node IS NULL, at_capacity OR coalesce(free=0,false),
                (SELECT match_id FROM created) FROM admission",
-            &[&first, &second, &seconds, &lobby, &ticket, &ruleset.key(), &region, &node],
+            &[&first, &second, &seconds, &lobby, &ticket, &ruleset, &region, &node],
         )
         .await?;
     if !row.try_get::<_, bool>(0)? {
@@ -196,7 +211,8 @@ async fn current(tx: &Transaction<'_>, actor: i64) -> ApiResult {
          UNION ALL
          SELECT state, NULL, match_id, NULL, turn_seconds,
                 (extract(epoch FROM deadline) * 1000)::bigint
-         FROM keldryon.match_state WHERE $1 IN (first_id, second_id) AND deadline > statement_timestamp()",
+         FROM keldryon.match_state m WHERE $1 IN (first_id, second_id) AND deadline > statement_timestamp()
+           AND NOT EXISTS (SELECT FROM keldryon.team_games t WHERE t.match_id=m.match_id)",
         &[&actor],
     ).await?;
     let Some(row) = row else {
@@ -299,19 +315,7 @@ async fn join(
 
 async fn get(tx: &Transaction<'_>, actor: i64, match_id: i64) -> ApiResult {
     check_id(match_id)?;
-    let row = tx
-        .query_opt(
-            "SELECT state, first_id, second_id, first_ready, second_ready, turn_seconds,
-                (extract(epoch FROM deadline) * 1000)::bigint AS expires_at,
-                CASE WHEN state = 'playing' AND NOT EXISTS (
-                     SELECT FROM keldryon.match_rules WHERE match_id=$1 AND ruleset='arena'
-                ) THEN next_id END AS turn_id,
-                version, remaining, last_take, winner_id
-         FROM keldryon.match_state WHERE match_id = $1 AND $2 IN (first_id, second_id)",
-            &[&match_id, &actor],
-        )
-        .await?
-        .ok_or_else(ApiError::missing)?;
+    let (row, _) = match_recovery::load(tx, actor, match_id).await?;
     Ok(json!({
         "match_id": match_id,
         "state": row.try_get::<_, &str>("state")?,
@@ -360,13 +364,15 @@ async fn ready(
                              THEN date_trunc('milliseconds', statement_timestamp())
                                   + turn_seconds * interval '1 second'
                              ELSE deadline END
-         WHERE match_id = $1 AND $2 IN (first_id, second_id) AND state = 'ready'",
+         WHERE match_id = $1 AND $2 IN (first_id, second_id) AND state = 'ready'
+           AND NOT EXISTS (SELECT FROM keldryon.team_games WHERE match_id=$1)",
         &[&match_id, &actor, &accept],
     ).await?;
     if changed == 0 {
         return Err(ApiError::conflict());
     }
     super::dispatch::prepare(tx, match_id).await?;
+    match_recovery::start(tx, match_id).await?;
     checked_snapshot(tx, actor, match_id, node, epoch).await
 }
 
@@ -386,31 +392,17 @@ async fn play(
     }
     lock(tx).await?;
     let epoch = lease::acquire(tx, actor, match_id, node).await?;
-    let row = tx
-        .query_opt(
-            "SELECT r.ruleset, m.next_id, m.remaining, m.last_take,
-                floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint,
-                (extract(epoch FROM m.deadline) * 1000)::bigint, r.revision
-         FROM keldryon.match_state m LEFT JOIN keldryon.match_rules r USING(match_id)
-         WHERE m.match_id=$1 AND m.version=$2 AND m.state='playing' FOR UPDATE OF m",
-            &[&match_id, &version],
-        )
-        .await?
-        .ok_or_else(ApiError::conflict)?;
-    let turn = Turn {
-        actor,
-        next: row.try_get(1)?,
-        remaining: row.try_get(2)?,
-        last_take: row.try_get(3)?,
-        now_ms: row.try_get(4)?,
-        deadline_ms: row.try_get(5)?,
-    };
-    let revision = row.try_get(6)?;
-    let remaining = Ruleset::from_key(row.try_get(0)?)
-        .filter(|rule| rule.supports(revision))
-        .ok_or_else(ApiError::unavailable)?
-        .apply(revision, turn, take)
-        .ok_or_else(ApiError::conflict)?;
+    tx.query_opt(
+        "SELECT 1 FROM keldryon.match_state
+         WHERE match_id=$1 AND version=$2 AND state='playing'
+           AND NOT EXISTS (SELECT FROM keldryon.team_games WHERE match_id=$1) FOR UPDATE",
+        &[&match_id, &version],
+    )
+    .await?
+    .ok_or_else(ApiError::conflict)?;
+    let (row, counter) = match_recovery::load(tx, actor, match_id).await?;
+    let counter = counter.ok_or_else(ApiError::conflict)?;
+    let remaining = counter.play(&row, actor, take)?;
     // Recheck the clock at the write even if a rule handler was delayed.
     let row = tx
         .query_opt(
@@ -420,12 +412,14 @@ async fn play(
              deadline = CASE WHEN $5>0 THEN date_trunc('milliseconds', statement_timestamp())
                              + turn_seconds * interval '1 second' END
          WHERE match_id = $1 AND next_id = $2 AND version = $3 AND state = 'playing'
-         RETURNING winner_id",
+         RETURNING winner_id, floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint",
             &[&match_id, &actor, &version, &take, &remaining],
         )
         .await?;
     let row = row.ok_or_else(ApiError::conflict)?;
-    if let Some(winner) = row.try_get::<_, Option<i64>>(0)? {
+    let winner = row.try_get::<_, Option<i64>>(0)?;
+    counter.record(tx, actor, take, row.try_get(1)?).await?;
+    if let Some(winner) = winner {
         super::economy::award(tx, winner, match_id).await?;
     }
     checked_snapshot(tx, actor, match_id, node, epoch).await
@@ -463,7 +457,7 @@ pub(super) async fn handle(
             let row = tx
                 .query_opt(
                     "SELECT r.ruleset FROM keldryon.matches m
-                 LEFT JOIN keldryon.match_rules r USING(match_id)
+                 JOIN keldryon.match_rules r USING(match_id)
                  WHERE match_id=$1 AND $2 IN (m.first_id,m.second_id)",
                     &[&match_id, &actor],
                 )

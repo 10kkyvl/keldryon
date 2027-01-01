@@ -7,7 +7,7 @@ use super::{ApiError, ApiResult, decode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tokio_postgres::Transaction;
+use tokio_postgres::{Transaction, types::Type};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -92,16 +92,16 @@ async fn session(
          (SELECT account_id FROM keldryon.sessions WHERE token_hash = $1) FOR KEY SHARE"
     };
     let account = tx
-        .query_opt(query, &[&digest])
+        .query_typed_opt(query, &[(&digest, Type::BYTEA)])
         .await?
         .ok_or_else(unauthorized)?;
     let account_id = account.try_get("id")?;
     // A revocation can commit while we wait. Check again in a fresh READ COMMITTED snapshot.
     let row = tx
-        .query_opt(
+        .query_typed_opt(
             "SELECT id FROM keldryon.sessions
          WHERE account_id = $1 AND token_hash = $2 AND expires_at > clock_timestamp()",
-            &[&account_id, &digest],
+            &[(&account_id, Type::INT8), (&digest, Type::BYTEA)],
         )
         .await?
         .ok_or_else(unauthorized)?;
@@ -110,6 +110,15 @@ async fn session(
         name: account.try_get("name")?,
         id: row.try_get("id")?,
     })
+}
+
+// Reuse the session ID from the post-lock check instead of a third round trip.
+pub(super) async fn seat_identity(
+    tx: &Transaction<'_>,
+    token: &str,
+) -> Result<(i64, i64), ApiError> {
+    let live = session(tx, Some(token), false).await?;
+    Ok((live.account_id, live.id))
 }
 
 pub(super) async fn authenticate(

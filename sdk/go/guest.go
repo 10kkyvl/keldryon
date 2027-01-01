@@ -20,6 +20,7 @@ type Guest struct {
 	socket           *websocket.Conn
 	id               int64
 	room             string // owned by Next
+	v2               bool
 	reading, writing atomic.Bool
 	stopped          atomic.Pointer[Error]
 }
@@ -42,7 +43,15 @@ var hex32 = regexp.MustCompile("^[a-f0-9]{32}$")
 // OpenGuest spends one ticket on one upgrade and waits for hello. The earlier
 // of the context deadline and six seconds bounds the entire admission.
 func OpenGuest(ctx context.Context, port int) (*Guest, error) {
-	e, err := newEndpoint(port, "guest", "", nil)
+	return loopback(port).OpenGuest(ctx)
+}
+
+func (h *HTTPS) OpenGuest(ctx context.Context) (*Guest, error) {
+	return h.openGuest(ctx, "/v1/ws")
+}
+
+func (h *HTTPS) openGuest(ctx context.Context, path string) (*Guest, error) {
+	e, err := h.endpoint("guest", "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -53,6 +62,8 @@ func OpenGuest(ctx context.Context, port int) (*Guest, error) {
 		return nil, err
 	}
 	switch {
+	case status == 429 && string(ticket) == "rate_limited":
+		return nil, failure(status, "rate_limited")
 	case status == 429 && string(ticket) == "ticket_limit":
 		return nil, failure(status, "ticket_limit")
 	case status == 503 && string(ticket) == "unavailable":
@@ -60,18 +71,10 @@ func OpenGuest(ctx context.Context, port int) (*Guest, error) {
 	case status != 201 || !hex32.Match(ticket):
 		return nil, failure(status, "invalid_response")
 	}
-	socket, resp, err := websocket.Dial(ctx, e.base+"ws", &websocket.DialOptions{
-		HTTPClient: loopback,
-		HTTPHeader: http.Header{"Authorization": {"Bearer " + string(ticket)}},
-	})
+	guest, err := dialGuest(ctx, e, path, http.Header{"Authorization": {"Bearer " + string(ticket)}})
 	if err != nil {
-		if resp != nil && resp.StatusCode == 401 {
-			return nil, failure(401, "invalid_ticket")
-		}
-		return nil, transport(ctx, 0)
+		return nil, err
 	}
-	socket.SetReadLimit(8192)
-	guest := &Guest{socket: socket}
 	raw, err := guest.read(ctx)
 	if err != nil {
 		return nil, err
@@ -85,6 +88,38 @@ func OpenGuest(ctx context.Context, port int) (*Guest, error) {
 	}
 	guest.id = int64(hello.ID)
 	return guest, nil
+}
+
+func dialGuest(ctx context.Context, e endpoint, path string, headers http.Header) (*Guest, error) {
+	socket, resp, err := websocket.Dial(ctx, e.dest.origin+path, &websocket.DialOptions{
+		HTTPClient: e.dest.client,
+		HTTPHeader: headers,
+	})
+	if err != nil {
+		if resp != nil {
+			if resp.StatusCode == 429 {
+				return nil, failure(429, "rate_limited")
+			}
+			if headers.Get("X-Keldryon-After") != "" {
+				switch resp.StatusCode {
+				case 400:
+					return nil, failure(400, "invalid_cursor")
+				case 401:
+					return nil, failure(401, "invalid_resume")
+				case 409:
+					return nil, failure(409, "still_connected")
+				case 503:
+					return nil, failure(503, "unavailable")
+				}
+			}
+			if resp.StatusCode == 401 {
+				return nil, failure(401, "invalid_ticket")
+			}
+		}
+		return nil, transport(ctx, 0)
+	}
+	socket.SetReadLimit(8192)
+	return &Guest{socket: socket, v2: path == "/v2/ws"}, nil
 }
 
 // ID returns the socket identity assigned in hello.
@@ -122,6 +157,9 @@ func (g *Guest) Close() error {
 func (g *Guest) socketError(ctx context.Context, err error) error {
 	if errors.Is(err, websocket.ErrMessageTooBig) {
 		return g.stop(failure(0, "invalid_response"))
+	}
+	if g.v2 && websocket.CloseStatus(err) == 4002 {
+		return g.stop(failure(0, "queue_full"))
 	}
 	if websocket.CloseStatus(err) == 4001 {
 		return g.stop(failure(0, "session_expired"))
@@ -213,9 +251,10 @@ func event(raw []byte) (GuestEvent, bool) {
 }
 
 type command struct {
-	Op   string  `json:"op"`
-	Room *string `json:"room,omitempty"`
-	Text *string `json:"text,omitempty"`
+	Op   string   `json:"op"`
+	Room *string  `json:"room,omitempty"`
+	Text *string  `json:"text,omitempty"`
+	Seq  *float64 `json:"seq,omitempty"`
 }
 
 func (g *Guest) send(ctx context.Context, c command) error {

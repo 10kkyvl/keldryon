@@ -1,0 +1,42 @@
+{
+  "team.join": {
+    "input": {"party_id": "number", "revision": "number", "region": "string", "latency_ms?": "number"},
+    "output": {"state": "string", "queue_id": "number?", "match_id": "number?", "expires_at": "number?"}
+  },
+  "team.current": {
+    "input": {},
+    "output": {"state": "string", "queue_id": "number?", "match_id": "number?", "expires_at": "number?"}
+  },
+  "team.cancel": {
+    "input": {"queue_id": "number"},
+    "output": {"cancelled": "boolean"}
+  },
+  "team.get": {
+    "input": {"match_id": "number"},
+    "output": {
+      "match_id": "number", "ruleset": "string", "revision": "number", "version": "number",
+      "state": "string", "region": "string", "board": "json", "winner_team": "number?", "expires_at": "number?",
+      "seats": [{"account_id": "number", "team": "number", "ready": "boolean"}]
+    }
+  },
+  "team.ready": {
+    "input": {"match_id": "number", "accept": "boolean", "region?": "string"},
+    "output": {
+      "match_id": "number", "ruleset": "string", "revision": "number", "version": "number",
+      "state": "string", "region": "string", "board": "json", "winner_team": "number?", "expires_at": "number?",
+      "seats": [{"account_id": "number", "team": "number", "ready": "boolean"}]
+    }
+  },
+  "team.move": {
+    "input": {"match_id": "number", "version": "number", "command": "json"},
+    "output": {
+      "match_id": "number", "ruleset": "string", "revision": "number", "version": "number",
+      "state": "string", "region": "string", "board": "json", "winner_team": "number?", "expires_at": "number?",
+      "seats": [{"account_id": "number", "team": "number", "ready": "boolean"}]
+    }
+  },
+  "team.history": {
+    "input": {"before?": "number", "limit?": "number"},
+    "output": {"items": [{"match_id": "number", "ruleset": "string", "revision": "number", "team": "number", "winner_team": "number", "won": "boolean"}]}
+  }
+}

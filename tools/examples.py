@@ -75,6 +75,7 @@ def example(language, mode, port, engine):
     expected = {
         "profile": "level=1",
         "guest": "guest=ok",
+        "resume": "resume=ok",
         "rotation": "rotation=ok",
         "replay": "replay=ok",
     }[name]
@@ -138,7 +139,7 @@ def verify(clients, mode, engine, folder, root, env):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    for mode in ("sdk", "guest", "rotation", "replay"):
+    for mode in ("sdk", "guest", "resume", "rotation", "replay"):
         modes.add_argument("--" + mode, dest="mode", action="store_const", const=mode)
     parser.set_defaults(mode="http")
     parser.add_argument("language", choices=[*SDK, "godot"], nargs="?")
@@ -148,17 +149,15 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     clients = list(HTTP if args.mode == "http" else SDK)
-    if args.mode != "http" and (
-        args.engine or args.language == "godot"
-    ):
+    if args.mode != "http" and (args.engine or args.language == "godot"):
         clients.append("godot")
     if args.language:
         if args.language not in clients:
             parser.error(f"No {args.mode} example for {args.language}")
         clients = [args.language]
-    if args.mode == "guest":
+    if args.mode in ("guest", "resume"):
         with alpha.start({"KELDRYON_PORT": "0"}) as (port, _, _):
             for language in clients:
-                example(language, "guest", port, args.engine or "godot")
+                example(language, args.mode, port, args.engine or "godot")
     else:
         postgres.disposable(partial(verify, clients, args.mode, args.engine or "godot"))

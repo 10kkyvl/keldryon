@@ -18,6 +18,7 @@ id_ed25519*
 __pycache__/
 .DS_Store
 
+/examples/oidc/node_modules/
 /site/node_modules/
 /site/.svelte-kit/
 /site/build/

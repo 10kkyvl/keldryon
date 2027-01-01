@@ -21,6 +21,12 @@ for key, value in [
     ("KELDRYON_PORT", "abc"),
     ("KELDRYON_ADMIN_TOKEN", "synthetic"),
     ("KELDRYON_CONTAINER", "true"),
+    ("KELDRYON_RATE_LIMITS", "yes"),
+    ("KELDRYON_METRICS", "1"),
+    ("KELDRYON_METRICS", "yes"),
+    ("KELDRYON_ARENA_RESUME", "on"),
+    ("KELDRYON_ARENA_RESUME", "1"),
+    ("KELDRYON_TRUSTED_PROXY", "127.0.0.1"),
 ]:
     result = subprocess.run(
         [binary], env={**env, key: value}, capture_output=True, timeout=5

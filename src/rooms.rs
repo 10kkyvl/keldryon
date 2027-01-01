@@ -6,10 +6,16 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    sync::{mpsc, oneshot},
+    sync::{Semaphore, oneshot},
     time::Instant,
 };
 use tokio_tungstenite::tungstenite::Message;
+
+mod queue;
+mod resume;
+use queue::{Budget, Inbox, Outbox, ROOM_BYTES};
+pub use resume::Claim;
+use resume::{History, RESERVE, Seat};
 
 const MAX_TICKETS: usize = 128;
 const MAX_ROOMS: usize = 32;
@@ -30,9 +36,21 @@ fn secret() -> Result<String, Error> {
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Command {
     Create {},
-    Join { room: String },
-    Say { room: String, text: String },
+    Join {
+        room: String,
+    },
+    Say {
+        room: String,
+        text: String,
+        #[serde(default, deserialize_with = "sequence")]
+        seq: Option<u64>,
+    },
     Leave {},
+}
+
+// Missing is v1, an explicit null is never a valid sequence.
+fn sequence<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u64>, D::Error> {
+    u64::deserialize(input).map(Some)
 }
 
 #[derive(serde::Serialize)]
@@ -41,14 +59,25 @@ struct Broadcast<'a> {
     from: Id,
     room: &'a str,
     text: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seq: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cursor: Option<u64>,
+}
+
+struct Room {
+    members: HashSet<Id>,
+    budget: Budget,
+    history: Option<History>,
 }
 
 struct Peer {
     room: Option<String>,
     expires_at: Instant,
-    tx: mpsc::Sender<Message>,
-    // Dropping this also stops the reader when its queue is full.
-    _lifetime: oneshot::Sender<()>,
+    deadline: Instant,
+    v2: bool,
+    seat: Option<Seat>,
+    tx: Option<Outbox>,
 }
 
 #[derive(Default)]
@@ -58,7 +87,7 @@ pub struct State {
     peers: HashMap<Id, Peer>,
     // Reject stale membership before a command even if the socket timer hasn't run.
     deadlines: BTreeSet<(Instant, Id)>,
-    rooms: HashMap<String, HashSet<Id>>,
+    rooms: HashMap<String, Room>,
 }
 
 #[derive(Default, Clone)]
@@ -70,19 +99,24 @@ impl Hub {
     }
 
     pub fn connect(&self, expires_at: Instant) -> Result<Client, Error> {
+        self.open(expires_at, false)
+    }
+
+    pub fn open(&self, expires_at: Instant, v2: bool) -> Result<Client, Error> {
         let mut s = self.state();
         let id = s.next.checked_add(1).ok_or("unavailable")?;
         s.next = id;
-        let (tx, rx) = mpsc::channel(QUEUE);
-        let (lifetime, closed) = oneshot::channel();
+        let (tx, rx, closed) = Outbox::pair();
         s.deadlines.insert((expires_at, id));
         s.peers.insert(
             id,
             Peer {
-                tx,
+                tx: Some(tx),
                 expires_at,
+                deadline: expires_at,
                 room: None,
-                _lifetime: lifetime,
+                seat: None,
+                v2,
             },
         );
         s.push(
@@ -101,16 +135,23 @@ impl Hub {
 pub struct Client {
     id: Id,
     hub: Hub,
-    pub rx: mpsc::Receiver<Message>,
+    pub rx: Inbox,
     pub closed: oneshot::Receiver<()>,
 }
 
 impl Client {
+    #[cfg(test)]
+    pub fn room_budget(&self) -> Budget {
+        let state = self.hub.state();
+        let room = state.peers[&self.id].room.as_ref().unwrap();
+        state.rooms[room].budget.clone()
+    }
+
     pub fn receive(&self, raw: &str) {
         let cmd = serde_json::from_str::<Command>(raw);
         let mut state = self.hub.state();
         state.expire_sessions(Instant::now());
-        if !state.peers.contains_key(&self.id) {
+        if !state.owns(self.id, &self.rx) {
             return;
         }
         let result = match cmd {
@@ -128,14 +169,70 @@ impl Client {
 
 impl Drop for Client {
     fn drop(&mut self) {
-        self.hub.state().remove(self.id)
+        self.hub
+            .state()
+            .disconnect(self.id, &self.rx, Instant::now())
     }
 }
 
 impl State {
+    pub fn occupancy(&self) -> serde_json::Value {
+        json!({"guests":self.peers.len(),"rooms":self.rooms.len(),"tickets":self.tickets.len(),
+            "reserved":self.peers.values().filter(|p|p.tx.is_none()).count()})
+    }
+
     pub fn empty(&self) -> bool {
         self.peers.is_empty() && self.rooms.is_empty() && self.deadlines.is_empty()
     }
+    fn owns(&self, id: Id, rx: &Inbox) -> bool {
+        self.peers
+            .get(&id)
+            .and_then(|p| p.tx.as_ref())
+            .is_some_and(|tx| tx.owns(rx))
+    }
+
+    fn disconnect(&mut self, id: Id, rx: &Inbox, now: Instant) {
+        if !self.owns(id, rx) {
+            return;
+        }
+        let Some(peer) = self.peers.get_mut(&id) else {
+            return;
+        };
+        if peer.seat.is_none() || now >= peer.expires_at {
+            self.remove(id);
+            return;
+        }
+        peer.tx = None;
+        self.deadlines.remove(&(peer.deadline, id));
+        peer.deadline = peer.expires_at.min(now + RESERVE);
+        self.deadlines.insert((peer.deadline, id));
+    }
+
+    pub fn only_reservations(&self) -> bool {
+        if self.peers.is_empty() {
+            return self.empty();
+        }
+        self.peers
+            .values()
+            .all(|p| p.tx.is_none() && p.seat.is_some())
+    }
+
+    pub fn release_reservations(&mut self) {
+        let ids: Vec<_> = self
+            .peers
+            .iter()
+            .filter_map(|(&id, p)| p.tx.is_none().then_some(id))
+            .collect();
+        for id in ids {
+            self.remove(id);
+        }
+    }
+
+    pub fn sweep(&mut self, now: Instant) {
+        self.expire_tickets(now);
+        self.expire_sessions(now);
+    }
+
     fn expire_sessions(&mut self, now: Instant) {
         while let Some(&(deadline, id)) = self.deadlines.first() {
             if deadline > now {
@@ -165,56 +262,89 @@ impl State {
     }
 
     fn leave(&mut self, id: Id) {
-        let Some(room) = self.peers.get_mut(&id).and_then(|p| p.room.take()) else {
+        let Some(peer) = self.peers.get_mut(&id) else {
             return;
         };
-        if let Some(members) = self.rooms.get_mut(&room) {
-            members.remove(&id);
-            if members.is_empty() {
+        peer.seat = None;
+        let Some(room) = peer.room.take() else { return };
+        if let Some(state) = self.rooms.get_mut(&room) {
+            state.members.remove(&id);
+            if state.members.is_empty() {
                 self.rooms.remove(&room);
             }
         }
     }
+
     fn remove(&mut self, id: Id) {
         self.leave(id);
         if let Some(peer) = self.peers.remove(&id) {
-            self.deadlines.remove(&(peer.expires_at, id));
+            self.deadlines.remove(&(peer.deadline, id));
         }
     }
+
+    fn overflow(&mut self, id: Id) {
+        if let Some(tx) = self.peers.get_mut(&id).and_then(|p| p.tx.as_mut()) {
+            crate::metrics::OVERFLOW.bump();
+            tx.overflow();
+        }
+        self.remove(id);
+    }
+
     fn push(&mut self, id: Id, msg: Message) {
-        if self
-            .peers
-            .get(&id)
-            .is_some_and(|p| p.tx.try_send(msg).is_err())
-        {
-            self.remove(id);
+        let Some(peer) = self.peers.get(&id) else {
+            return;
+        };
+        let Some(tx) = &peer.tx else { return };
+        let budget = peer
+            .room
+            .as_ref()
+            .and_then(|r| self.rooms.get(r))
+            .map(|r| &r.budget);
+        if tx.push(msg, budget).is_err() {
+            self.overflow(id);
         }
     }
 
     fn enter(&mut self, id: Id, room: String) -> Result<(), Error> {
-        let Some(peer) = self.peers.get_mut(&id) else {
-            return Err("disconnected");
-        };
+        let peer = self.peers.get(&id).ok_or("disconnected")?;
         if peer.room.is_some() {
             return Err("already_joined");
         }
-        let members = self.rooms.get_mut(&room).ok_or("no_room")?;
-        if members.len() >= CAPACITY {
+        let state = self
+            .rooms
+            .get(&room)
+            .filter(|r| r.history.is_some() == peer.v2)
+            .ok_or("no_room")?;
+        if state.members.len() >= CAPACITY {
             return Err("room_full");
         }
-        members.insert(id);
-        peer.room = Some(room.clone());
-        self.push(
-            id,
-            Message::text(json!({"event":"joined","room":room}).to_string()),
-        );
+        let mut joined = json!({"event":"joined","room":room});
+        let seat = if let Some(history) = &state.history {
+            let seat = Seat::new(self.proof()?, history.cursor);
+            joined["resume"] = json!(seat.proof);
+            joined["cursor"] = json!(history.cursor);
+            joined["next"] = json!(seat.next);
+            Some(seat)
+        } else {
+            None
+        };
+        // Refuse a full room before adding a seat or issuing its proof.
+        let msg = Message::text(joined.to_string());
+        let tx = peer.tx.as_ref().ok_or("disconnected")?;
+        tx.push(msg, Some(&state.budget))?;
+        let state = self.rooms.get_mut(&room).ok_or("no_room")?;
+        let peer = self.peers.get_mut(&id).ok_or("disconnected")?;
+        state.members.insert(id);
+        peer.room = Some(room);
+        peer.seat = seat;
         Ok(())
     }
 
     fn apply(&mut self, id: Id, command: Command) -> Result<(), Error> {
+        let peer = self.peers.get(&id).ok_or("disconnected")?;
         match command {
             Command::Create {} => {
-                if self.peers.get(&id).is_none_or(|p| p.room.is_some()) {
+                if peer.room.is_some() {
                     return Err("already_joined");
                 }
                 if self.rooms.len() >= MAX_ROOMS {
@@ -224,36 +354,97 @@ impl State {
                 if self.rooms.contains_key(&room) {
                     return Err("unavailable");
                 }
-                self.rooms.insert(room.clone(), HashSet::new());
-                self.enter(id, room)?;
+                self.rooms.insert(
+                    room.clone(),
+                    Room {
+                        members: HashSet::new(),
+                        budget: Arc::new(Semaphore::new(ROOM_BYTES)),
+                        history: peer.v2.then(History::default),
+                    },
+                );
+                if let Err(error) = self.enter(id, room.clone()) {
+                    self.rooms.remove(&room);
+                    return Err(error);
+                }
             }
             Command::Join { room } => self.enter(id, room)?,
             Command::Leave {} => {
-                self.leave(id);
                 self.push(id, Message::text(r#"{"event":"left"}"#));
+                self.leave(id);
             }
-            Command::Say { room, text } => {
-                let members = self
+            Command::Say { room, text, seq } => {
+                if seq.is_some() != peer.v2 {
+                    return Err("invalid_command");
+                }
+                let state = self
                     .rooms
-                    .get(&room)
-                    .filter(|m| m.contains(&id))
+                    .get_mut(&room)
+                    .filter(|r| r.members.contains(&id))
                     .ok_or("not_member")?;
                 if text.is_empty() || text.len() > 1024 {
                     return Err("invalid_text");
                 }
-                let recipients: Vec<_> = members.iter().copied().collect();
+                let cursor = match &state.history {
+                    Some(history) => Some(history.cursor.checked_add(1).ok_or("unavailable")?),
+                    None => None,
+                };
                 let event = Broadcast {
                     from: id,
                     room: &room,
                     text: &text,
+                    seq,
+                    cursor,
                 };
                 let msg = Message::text(serde_json::to_string(&event).map_err(|_| "unavailable")?);
-                for target in recipients {
-                    self.push(target, msg.clone());
+                if let (Some(history), Some(seq), Some(cursor)) = (&mut state.history, seq, cursor)
+                {
+                    let seat = self
+                        .peers
+                        .get_mut(&id)
+                        .and_then(|p| p.seat.as_mut())
+                        .ok_or("not_member")?;
+                    if seq != seat.next {
+                        return Err("invalid_sequence");
+                    }
+                    seat.next = seq.checked_add(1).ok_or("unavailable")?;
+                    history.record(cursor, msg.clone());
                 }
+                let recipients: Vec<_> = state.members.iter().copied().collect();
+                let budget = state.budget.clone();
+                self.fanout(recipients, budget, msg);
             }
         }
         Ok(())
+    }
+
+    fn fanout(&mut self, recipients: Vec<Id>, budget: Budget, msg: Message) {
+        let mut live = Vec::with_capacity(recipients.len());
+        for id in recipients {
+            let Some(tx) = self.peers.get(&id).and_then(|p| p.tx.as_ref()) else {
+                continue;
+            };
+            if tx.fits(msg.len()) {
+                live.push(id);
+            } else {
+                self.overflow(id);
+            }
+        }
+        // Shed the biggest backlog first. Iteration order must never choose
+        // a caught-up reader over a blocked one just because it came last.
+        while live.len() * msg.len() > budget.available_permits() {
+            let Some((index, _)) = live.iter().enumerate().max_by_key(|(_, id)| {
+                self.peers
+                    .get(id)
+                    .and_then(|p| p.tx.as_ref())
+                    .map(Outbox::backlog)
+            }) else {
+                break;
+            };
+            self.overflow(live.swap_remove(index));
+        }
+        for target in live {
+            self.push(target, msg.clone());
+        }
     }
 }
 
@@ -266,7 +457,7 @@ mod tests {
     }
 
     fn event(client: &mut Client) -> serde_json::Value {
-        let message = client.rx.try_recv().unwrap();
+        let message = client.rx.try_recv().unwrap().message;
         serde_json::from_str(message.to_text().unwrap()).unwrap()
     }
 
@@ -292,7 +483,7 @@ mod tests {
         // The live guest gets the lock before the expired socket's timer runs.
         tokio::time::advance(Duration::from_secs(1)).await;
         second.receive(&say);
-        assert_eq!(hub.state().rooms[&room].len(), 1);
+        assert_eq!(hub.state().rooms[&room].members.len(), 1);
         assert!(first.rx.is_empty());
         drop(first);
         assert_eq!(event(&mut second)["from"], second.id);
@@ -362,7 +553,7 @@ mod tests {
         a.receive(r#"{"op":"leave"}"#);
         drop(a);
         hub.state().remove(1);
-        assert_eq!(hub.state().rooms[&room].len(), 1);
+        assert_eq!(hub.state().rooms[&room].members.len(), 1);
         drop(b);
         assert!(hub.state().empty());
     }
@@ -411,7 +602,7 @@ mod tests {
     #[test]
     fn slow() {
         let hub = Hub::default();
-        let mut fast = connect(&hub);
+        let fast = connect(&hub);
         let mut slow = connect(&hub);
         fast.receive(r#"{"op":"create"}"#);
         let room = hub.state().rooms.keys().next().unwrap().clone();
@@ -426,16 +617,14 @@ mod tests {
                 fast.rx
                     .try_recv()
                     .unwrap()
+                    .message
                     .to_text()
                     .unwrap()
                     .contains("message")
             );
         }
-        assert!(matches!(
-            slow.closed.try_recv(),
-            Err(oneshot::error::TryRecvError::Closed)
-        ));
-        assert_eq!(hub.state().rooms[&room].len(), 1);
+        assert!(matches!(slow.closed.try_recv(), Ok(())));
+        assert_eq!(hub.state().rooms[&room].members.len(), 1);
     }
 
     #[test]
@@ -461,3 +650,9 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod limits;
+
+#[cfg(test)]
+mod restore_tests;

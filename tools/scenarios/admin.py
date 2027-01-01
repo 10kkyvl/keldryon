@@ -102,6 +102,14 @@ def run(call, register, key, sql):
     )
     assert call("admin.revoke", target, operator["token"]) == {"revoked": 1}
     call("auth.me", {}, player["token"], status=401)
+    call("admin.incidents", {}, support["token"], status=403)
+    query = {"action": "admin.revoke"}
+    page = call("admin.incidents", query, operator["token"])
+    assert call("admin.incidents", query, key) == page
+    result, attempt = page["events"][:2]
+    assert result["role"] == "operator" and result["outcome"] == "ok"
+    assert attempt["outcome"] == "attempt"
+    assert result["operation_id"] == attempt["operation_id"]
     for grant in (operator, support):
         body = {"id": grant["id"]}
         assert call("admin.revoke_staff", body, key)["changed"]

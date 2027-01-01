@@ -22,7 +22,7 @@ def outputs(models: bytes) -> dict[Path, bytes]:
         ADDON / "LICENSE": _read(ROOT / "LICENSE"),
         ADDON / "operations.gd": models,
     }
-    for name in ("client.gd", "guest.gd", "rotation.gd"):
+    for name in ("client.gd", "guest.gd", "rotation.gd", "arena.gd"):
         files[ADDON / name] = _read(ROOT / "sdk" / name)
     # GodotEnv copies the whole directory, including any unlisted files.
     if ADDON.resolve() != ADDON or (ADDON.exists() and not ADDON.is_dir()):
@@ -93,8 +93,9 @@ func exchange(guest: Guest, port: int) -> bool:
 """
 
 
-def test(archive: Path, engine: str) -> None:
+def test(archive: Path, engine: str, edge=False) -> None:
     import alpha
+    import arena_clients
 
     binary = shutil.which(engine)
     if not binary:
@@ -124,3 +125,58 @@ def test(archive: Path, engine: str) -> None:
             or b"addon=ok" not in result.stdout.splitlines()
         ):
             raise SystemExit("Godot add-on failed its RPC or guest room check")
+        script = (
+            (ROOT / "sdk/examples/resume.gd")
+            .read_text()
+            .replace('"res://guest.gd"', '"res://addons/keldryon/guest.gd"')
+        )
+        (project / "main.gd").write_text(script)
+        with alpha.start({"KELDRYON_PORT": "0"}) as (port, _, _):
+            result = subprocess.run(
+                [Path(binary).resolve(), "--headless", "--script", "res://main.gd"],
+                cwd=project,
+                env={"HOME": folder, "PORT": str(port)},
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+            if result.stderr or b"resume=ok" not in result.stdout.splitlines():
+                raise SystemExit("Installed Godot room recovery failed")
+
+        script = (
+            (ROOT / "sdk/examples/arena.gd")
+            .read_text()
+            .replace('"res://', '"res://addons/keldryon/')
+        )
+        (project / "main.gd").write_text(script)
+        arena_clients.installed(
+            {
+                "godot": (
+                    project,
+                    [Path(binary).resolve(), "--headless", "--script", "res://main.gd"],
+                )
+            }
+        )
+
+        if edge:
+            from edge import installed
+
+            script = (
+                (ROOT / "sdk/examples/edge.gd")
+                .read_text()
+                .replace('"res://', '"res://addons/keldryon/')
+            )
+            (project / "main.gd").write_text(script)
+            installed(
+                {
+                    "godot": (
+                        project,
+                        [
+                            Path(binary).resolve(),
+                            "--headless",
+                            "--script",
+                            "res://main.gd",
+                        ],
+                    )
+                }
+            )

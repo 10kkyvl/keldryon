@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
+import http.client
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from time import monotonic, sleep
 
 import alpha
 import backup
+from pg_link import private_link
 import postgres
 import recovery
 from scenarios.game import race
@@ -240,6 +242,191 @@ def stalled_write(source, target, players, sql):
         )
 
 
+def readiness(call, expected):
+    client = http.client.HTTPConnection("127.0.0.1", call.args[0], timeout=3)
+    try:
+        client.request("GET", "/readyz")
+        response = client.getresponse()
+        assert response.status == expected
+        if expected == 200:
+            assert response.read() == b"ok\n"
+        else:
+            assert json.loads(response.read()) == {"error": "unavailable"}
+    finally:
+        client.close()
+
+
+def players_for(call):
+    def token():
+        return call("auth.register", {"name": "test_" + secrets.token_hex(8)})["token"]
+
+    return token(), token()
+
+
+def database_cut(owner, peer, control, link, fault, sql):
+    def clock():
+        return int(sql("SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)"))
+
+    a, b = players_for(owner)
+    c, d = players_for(owner)
+    # A finished match has no legal next turn. Keep another live match on
+    # the same owner so both cuts exercise a real handoff and a stale writer.
+    active = recovery.begin(owner, c, d)
+    live = {"match_id": active["match_id"]}
+    saved = recovery.begin(owner, a, b)
+    key = {"match_id": saved["match_id"]}
+    before = clock()
+    for version, take in enumerate((2, 3, 2, 1), 1):
+        turn = {**key, "version": version, "take": take}
+        saved = owner("match.move", turn, b if version % 2 else a)
+    assert saved["version"] == 5 and saved["remaining"] == 1
+    final = {**key, "version": 5, "take": 1}
+    won = dict(
+        saved,
+        state="finished",
+        version=6,
+        remaining=0,
+        turn_id=None,
+        expires_at=None,
+        winner_id=saved["second_id"],
+    )
+    route = owner("match.route", key, a)
+    assert route["owner"] == route["node"] and route["epoch"] == 1
+    assert before <= route["expires_at"] - TTL_MS <= clock()
+    original = owner("match.route", live, c)
+    assert original["epoch"] == 1 and original["owner"] == route["node"]
+    readiness(owner, 200)
+    check_cancelled()
+    before = clock()
+    link.fault = fault
+    assert owner("match.move", final, b, status=503) == {"error": "unavailable"}
+    assert link.offline.wait(1), "Missed database cut"
+    start = link.cut_at
+    committed = fault == "after_commit"
+    observed = won if committed else saved
+    assert peer("match.get", key, a) == observed
+    lease = peer("match.route", key, b)
+    assert lease["owner"] == route["node"] != lease["node"] and lease["epoch"] == 1
+    if committed:
+        assert before <= lease["expires_at"] - TTL_MS <= clock()
+    else:
+        assert lease["expires_at"] == route["expires_at"]
+    assert peer("match.move", final, b, status=409) == {"error": "not_owner"}
+    readiness(owner, 503)
+    readiness(peer, 200)
+    readiness(control, 200)
+    neighbor = players_for(control)
+    other = recovery.begin(control, *neighbor)
+    other_key = {"match_id": other["match_id"]}
+    assert control("match.get", other_key, neighbor[1]) == other
+
+    def durable(result):
+        records = sql(
+            """SELECT version, remaining, winner_id, account_id, coins, points
+               FROM keldryon.matches LEFT JOIN keldryon.wallet_ledger USING(match_id)
+               WHERE match_id="""
+            + str(int(key["match_id"]))
+        )
+        winner = saved["second_id"]
+        assert records == (
+            f"6|0|{winner}|{winner}|10|1".encode() if result else b"5|1||||"
+        )
+
+    durable(committed)
+    if committed:
+        history = recovery.rewards(peer, a, b, won)
+    else:
+        assert peer("wallet.history", {}, b) == {"items": []}
+    while True:
+        check_cancelled()
+        assert monotonic() - start < RECOVERY_SECONDS, "Database cut recovery timeout"
+        current = peer("match.route", key, b)
+        if current["owner"] is None:
+            assert current == {**lease, "owner": None, "expires_at": None}
+            assert clock() >= lease["expires_at"]
+            break
+        assert current == lease
+        sleep(0.025)
+    assert peer("match.get", key, b) == observed
+    if committed:
+        assert peer("match.move", final, b, status=409) == {"error": "conflict"}
+        assert peer("match.route", key, a) == current
+    else:
+        assert peer("match.move", final, b) == won
+        elapsed = monotonic() - start
+        current = peer("match.route", key, b)
+        assert current["epoch"] == 2 and current["owner"] == lease["node"]
+        history = recovery.rewards(peer, a, b, won)
+    assert peer("match.get", live, d) == active
+    resumed = peer("match.move", {**live, "version": 1, "take": 2}, d)
+    if committed:
+        elapsed = monotonic() - start
+    assert monotonic() - start <= RECOVERY_SECONDS
+    assert resumed["version"] == 2 and resumed["remaining"] == 7
+    new = peer("match.route", live, c)
+    assert new["owner"] == lease["node"] and new["epoch"] == 2
+    readiness(owner, 503)
+    link.offline.clear()
+    readiness(owner, 200)
+    assert owner("match.route", live, c) == {**new, "node": route["node"]}
+    legal = {**live, "version": 2, "take": 3}
+    assert owner("match.move", legal, c, status=409) == {"error": "not_owner"}
+    assert peer("match.route", live, d) == new
+    assert owner("match.get", live, c) == peer("match.get", live, d) == resumed
+    advanced = peer("match.move", legal, c)
+    assert advanced["version"] == 3 and advanced["remaining"] == 4
+    assert owner("match.get", live, d) == advanced
+    assert peer("match.move", final, b, status=409) == {"error": "conflict"}
+    assert owner("match.route", key, a) == {**current, "node": route["node"]}
+    assert peer("match.route", key, b) == current
+    for call, participant in ((owner, a), (peer, b)):
+        assert call("match.get", key, participant) == won
+        assert recovery.rewards(call, a, b, won) == history
+        assert call("leaderboard.me", {}, a) == {"rank": None, "score": 0}
+        assert call("inventory.list", {}, b)["items"] == [
+            {"item": "victory_pin", "quantity": 1}
+        ]
+        assert call("inventory.list", {}, a)["items"] == []
+    durable(True)
+    assert control("match.get", other_key, neighbor[0]) == other
+    print(
+        f"PostgreSQL {fault} recovery={elapsed:.3f}s ready=200->503->200 "
+        f"epoch=1->2 version={observed['version']}->6 awards=1 control=ok",
+        flush=True,
+    )
+
+
+def disconnects(root, run, sql, game):
+    def project(name, role):
+        run("createdb", "-w", "-U", "bootstrap", "--owner", role, name)
+        env = dict(
+            game,
+            KELDRYON_DATABASE_URL=f"host={root} port={postgres.PORT} dbname={name} user={role}",
+        )
+        subprocess.run(
+            [alpha.BINARY, "migrate"],
+            env=env,
+            capture_output=True,
+            check=True,
+            timeout=20,
+        )
+        return env
+
+    sql("postgres", "CREATE ROLE neighbor LOGIN", "bootstrap")
+    with (
+        node(project("control", "neighbor")) as (_, control),
+        private_link(root) as (directory, link),
+    ):
+        for fault in ("before_update", "after_commit"):
+            env = project(fault, backup.ROLE)
+            isolated = dict(
+                env,
+                KELDRYON_DATABASE_URL=f"host={directory} port={postgres.PORT} dbname={fault} user={backup.ROLE} sslmode=disable",
+            )
+            with node(isolated) as (_, owner), node(env) as (_, peer):
+                database_cut(owner, peer, control, link, fault, partial(sql, fault))
+
+
 def drill(folder, root, env):
     run, sql, game = recovery.cluster(folder, root, env, "failover")
     run("createdb", "-w", "-U", "bootstrap", "--owner", backup.ROLE, "failover")
@@ -257,14 +444,9 @@ def drill(folder, root, env):
     with node(game) as left, node(game) as right:
         _, call = left
 
-        def register():
-            return call("auth.register", {"name": "test_" + secrets.token_hex(8)})[
-                "token"
-            ]
-
-        stalled_write(left, right, (register(), register()), sql)
-        players = register(), register()
-        independent = register(), register()
+        stalled_write(left, right, players_for(call), sql)
+        players = players_for(call)
+        independent = players_for(call)
         a, b = players
         rules = {"region": "local", "turn_seconds": 300}
         assert call("queue.join", rules, a)["state"] == "queued"
@@ -293,6 +475,8 @@ def drill(folder, root, env):
         assert survivor("match.get", key, a) == done
         recovery.rewards(survivor, a, b, done)
         assert sql("failover", "SELECT count(*) FROM keldryon.wallet_ledger") == b"1"
+
+    disconnects(root, run, sql, game)
 
 
 if __name__ == "__main__":

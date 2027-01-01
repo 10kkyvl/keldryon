@@ -1,4 +1,4 @@
-//! Blocking clients for a trusted Keldryon listener on IPv4 loopback.
+//! Blocking clients for a trusted Keldryon listener on HTTPS or IPv4 loopback.
 //!
 //! A call sends at most one request. Keep the original input when a mutation's
 //! outcome is uncertain. Read committed state before deciding to retry. Keep
@@ -64,12 +64,19 @@ macro_rules! redact {
     };
 }
 
+mod arena;
 mod guest;
+mod https;
 mod operations;
 mod rotation;
 mod rpc;
 
+pub use arena::{Arena, ArenaState};
+pub use guest::resume::{
+    ResumableCommand, ResumableEvent, ResumableGuest, ResumableRejection, ResumeInfo,
+};
 pub use guest::{Guest, GuestCommand, GuestEvent, GuestRejection};
+pub use https::{Https, RoutedMove, routed_move_https};
 pub use operations::*;
 pub use rotation::{Credentials, PendingRotation, Rotation, resume_rotation, rotate_secret};
 pub use rpc::{AdminClient, PlayerClient, PublicClient, ServerClient};
@@ -96,7 +103,7 @@ impl Error {
         self.status >= 500
             || matches!(
                 self.code,
-                "timeout" | "transport" | "invalid_response" | "storage"
+                "timeout" | "transport" | "invalid_response" | "storage" | "outcome_unknown"
             )
     }
 }

@@ -36,7 +36,8 @@ async fn overview(tx: &Transaction<'_>) -> ApiResult {
            'accounts', (SELECT count(*) FROM keldryon.accounts),
            'disabled', (SELECT count(*) FROM keldryon.accounts WHERE disabled),
            'sessions', (SELECT count(*) FROM keldryon.sessions WHERE expires_at > statement_timestamp()),
-           'waiting', (SELECT count(*) FROM keldryon.game_queue WHERE deadline > statement_timestamp()),
+           'waiting', (SELECT count(*) FROM keldryon.game_queue WHERE deadline > statement_timestamp())
+                      + (SELECT coalesce(sum(team_size),0) FROM keldryon.team_queue WHERE deadline > statement_timestamp()),
            'playing', (SELECT count(*) FROM keldryon.match_state WHERE state='playing'),
            'finished', (SELECT count(*) FROM keldryon.matches WHERE winner_id IS NOT NULL)
         )", &[]).await?;
@@ -166,14 +167,33 @@ pub(super) async fn handle(
     tx: &Transaction<'_>,
     op: &str,
     input: Value,
-    staff: Staff,
+    staff: &Staff,
+    node: &str,
+    target_role: &mut Option<String>,
 ) -> ApiResult {
+    if !staff.permits(op) {
+        return Err(ApiError::forbidden());
+    }
     match op {
+        "admin.incidents" => super::incidents::page(tx, input).await,
+        "admin.budget" | "admin.limit" | "admin.reserve" | "admin.quote" | "admin.statement" => {
+            super::budget::handle(tx, op, input).await
+        }
+        "admin.nodes" | "admin.drain" => super::cluster::handle(tx, op, input).await,
+        "admin.identity_proof" => super::auth::identity_proof(tx, input).await,
+        "admin.rule" | "admin.allocate" | "admin.assign" | "admin.assignment" => {
+            super::dispatch::manage(tx, op, input, node).await
+        }
         "admin.me" => {
             decode::<Empty>(input)?;
             Ok(json!({"id":staff.id,"role":staff.role}))
         }
-        "admin.grant" => grant(tx, decode(input)?).await,
+        "admin.grant" => {
+            let request: Grant = decode(input)?;
+            let response = grant(tx, &request).await?;
+            *target_role = Some(request.role);
+            Ok(response)
+        }
         "admin.staff" => {
             decode::<Empty>(input)?;
             let rows = tx
@@ -193,11 +213,15 @@ pub(super) async fn handle(
         "admin.revoke_staff" => {
             let id = decode::<Player>(input)?.id;
             check_id(id)?;
-            let changed = tx
-                .execute("DELETE FROM keldryon.staff WHERE id=$1", &[&id])
+            *target_role = tx
+                .query_opt(
+                    "DELETE FROM keldryon.staff WHERE id=$1 RETURNING role",
+                    &[&id],
+                )
                 .await?
-                > 0;
-            Ok(json!({"changed":changed}))
+                .map(|row| row.try_get(0))
+                .transpose()?;
+            Ok(json!({"changed":target_role.is_some()}))
         }
         "admin.reports" => {
             decode::<Empty>(input)?;
@@ -238,12 +262,30 @@ pub(super) async fn handle(
 
 pub(super) struct Staff {
     id: Option<i64>,
-    role: String,
+    pub(super) role: String,
 }
 
-pub(super) async fn authorize(
+impl Staff {
+    fn permits(&self, op: &str) -> bool {
+        let role = self.role.as_str();
+        if role == "owner" {
+            return true;
+        }
+        match op {
+            "admin.me" | "admin.overview" | "admin.players" | "admin.sessions" | "admin.audit"
+            | "admin.budget" | "admin.quote" => matches!(role, "operator" | "support"),
+            "admin.revoke" | "admin.reports" | "admin.resolve" | "admin.incidents" => {
+                role == "operator"
+            }
+            "admin.allocate" | "admin.assign" | "admin.assignment" => role == "dispatcher",
+            "admin.identity_proof" => role == "identity",
+            _ => false,
+        }
+    }
+}
+
+pub(super) async fn authenticate(
     tx: &Transaction<'_>,
-    op: &str,
     owner: bool,
     digest: &[u8],
 ) -> Result<Staff, ApiError> {
@@ -262,19 +304,9 @@ pub(super) async fn authorize(
         )
         .await?
         .ok_or_else(|| ApiError::new(401, "unauthorized"))?;
-    let role: String = row.try_get("role")?;
-    let permitted = match op {
-        "admin.me" | "admin.overview" | "admin.players" | "admin.sessions" | "admin.audit"
-        | "admin.budget" | "admin.quote" => matches!(role.as_str(), "operator" | "support"),
-        "admin.revoke" | "admin.reports" | "admin.resolve" => role == "operator",
-        _ => false,
-    };
-    if !permitted {
-        return Err(ApiError::forbidden());
-    }
     Ok(Staff {
         id: Some(row.try_get("id")?),
-        role,
+        role: row.try_get("role")?,
     })
 }
 
@@ -284,9 +316,12 @@ struct Grant {
     role: String,
 }
 
-async fn grant(tx: &Transaction<'_>, grant: Grant) -> ApiResult {
+async fn grant(tx: &Transaction<'_>, grant: &Grant) -> ApiResult {
     use sha2::{Digest, Sha256};
-    if !matches!(grant.role.as_str(), "operator" | "support") {
+    if !matches!(
+        grant.role.as_str(),
+        "operator" | "support" | "dispatcher" | "identity"
+    ) {
         return Err(ApiError::bad());
     }
     let token = format!("staff_{}", super::auth::credential()?);

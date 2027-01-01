@@ -1,4 +1,5 @@
-// Only caller-configured loopback ports are eligible, including after a fault.
+import { type Endpoint } from "./index.ts";
+// The route response selects a key, never an address.
 import { playerClient, RpcError, type Input, type Output } from "./index.ts";
 
 export interface RoutedMove {
@@ -8,13 +9,18 @@ export interface RoutedMove {
 }
 
 export async function routedMove(
-  nodes: ReadonlyMap<string, number>, entry: string, token: string,
+  nodes: ReadonlyMap<string, Endpoint>, entry: string, token: string,
   move: Input<"match.move">, timeoutMs = 6000,
 ): Promise<RoutedMove> {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 15000
     || nodes.size === 0 || nodes.size > 128) throw new RpcError(0, "invalid_input");
   const deadline = AbortSignal.timeout(timeoutMs);
   const trusted = new Map(nodes);
+  const remote = typeof trusted.get(entry) === "string";
+  if (!trusted.has(entry)) throw new RpcError(0, "unknown_node");
+  if ([...trusted.values()].some(value => (typeof value === "string") !== remote)) {
+    throw new RpcError(0, "invalid_input");
+  }
   const command = { ...move };
   const key = { match_id: command.match_id };
   const clients = new Map([...trusted].map(([id, port]) =>
@@ -39,7 +45,7 @@ export async function routedMove(
           return { snapshot, source: "snapshot" };
         }
         uncertain = false;
-        if (retried) throw new RpcError(0, "outcome_unknown");
+        if (remote || retried) throw new RpcError(0, "outcome_unknown");
         retried = true;
       }
       const route = await client.call("match.route", key);
@@ -74,6 +80,7 @@ export async function routedMove(
         continue;
       }
       if (!["transport", "timeout", "unavailable"].includes(error.code)) throw error;
+      if (remote && !writing) throw error;
       uncertain ||= writing;
       failed.add(node);
       const next = [...trusted.keys()].find(id => !failed.has(id));

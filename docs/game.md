@@ -162,3 +162,32 @@ The server stores the selection on creation. Participants can inspect it through
 When [regional placement](cluster.md) is enabled, queue and lobby creation reserve a seat on a fresh worker in the requested region. An unavailable region returns 503 `region_unavailable`, a full node pool or project returns 429 `capacity_full`. Existing queue tickets survive these failures. Drain stops new assignments while current games can finish. The route reflects worker liveness in this mode. Each mutation also checks its two-second write lease.
 
 A queued player can select `"ruleset":"arena"` to enter the [dedicated race](dispatch.md). The ordinary ready check precedes the worker allocation. During the race there is no counter turn. Use `match.revision` with the match ID to read the [pinned revision](upgrade.md#change-the-rules-for-future-games) of any game you participate in.
+
+## Match two parties
+
+Use [team matchmaking](team-game.md) for whole parties. To compare opponents by latency, each party measures a round trip in the same region, shares the slowest result and supplies `latency_ms` in `team.join`. It is a client estimate. The server checks a 1–150 ms range and a 50 ms maximum difference. It calculates each party's average points from the ledger. The allowed rating gap starts at 2 and increases by 2 every 30 seconds of waiting, up to 10. It never relaxes the region, team size, rules or latency limits. Each player must confirm the selected region at `team.ready`.
+
+Cancel the ticket or decline a ready check before changing region. Leaving before play cancels the pending roster. Omit latency on both sides for regional FIFO. To play the original duel, leave the team queue and use `queue.join`. Compare both policies on the same seeded input with [the simulator](multiload.md).
+
+## Run a knockout tournament
+
+Use [the tournament calls](../api/tournament.json) with 4–8 signed-in players on one project. Registration is open to anyone who knows the tournament ID. There are no entry fees or extra prizes.
+
+1. Call `tournament.create` with `{"region":"test"}`. This registers you as owner. Repeating it for the same region returns your one open registration. Share the returned `tournament_id`. Other players send it to `tournament.join`, for example `{"tournament_id":7}`.
+2. As owner, call `tournament.start` with that ID to freeze the roster. Every registered player can poll `tournament.get` with the same body for the players, slots and outcome. Polling also advances the bracket after results and timeouts.
+3. Either player in a `pending` pair can call `tournament.play` within five minutes, for example `{"tournament_id":7,"slot":5}`. Repeating the call returns the same match ID. If a player is busy (409) or capacity is full (429), resolve that condition and try again before `expires_at`. The match consumes one normal slot and pins the current Sparks revision. Follow the ordinary routing, ready and move steps above with 60 seconds per turn.
+4. Either opponent can confirm the outcome with `tournament.result`, for example `{"tournament_id":7,"slot":5,"match_id":19}`. Only the winner recorded by the server counts. A mismatched slot, match or caller gets 404. An unfinished, declined or expired match gets 409. Replaying a finished result after restart returns the same winner. A normal win earns the [usual reward](economy.md) once.
+
+Seeds are ascending account IDs, independent of join order. For four entrants, slots 2 and 3 pair seeds 1–4 and 2–3. For five through eight, slots 4–7 pair 1–8, 4–5, 2–7 and 3–6. A missing opponent gives a `bye`. Winners of slots 4 and 5 meet in slot 2, winners of 6 and 7 meet in slot 3. Slot 1 is the final. With five entrants, 4 plays 5 for the right to face 1, while 2 plays 3.
+
+A `paired` match follows the ordinary deadline. The only player to accept a declined or expired ready check advances by `walkover`. A turn timeout advances the opponent. A pair that never starts, or where neither accepts, is `absent`. An empty branch gives its neighbour a bye. An empty final ends in `no_winner`. Only a played victory (`won`) earns points. A single champion ends the bracket in `finished`. Back up tournament IDs, registered account IDs and slots with matches. They have no automatic expiry. Run `python3 -B tools/tournaments.py` after building to play both bracket sizes and check restart and deadline handling.
+
+## Invite a spectator
+
+Viewing starts closed. Only Sparks revision 1 supports [spectator requests](../api/spectator.json). The match keeps its pinned revision if the default changes. No other game mode or revision opens a view.
+
+1. During `ready` or `playing`, either player can call `spectator.invite` with `{"match_id":9,"player_id":27}` for another signed-in account. Share the match ID with that person. The invitation holds one of two separate viewing places for five minutes. Repeating it leaves `expires_at` unchanged. A full gallery, unsupported revision or closed match returns 409.
+2. The invited account polls `spectator.get` with `{"match_id":9}`. The first successful read binds the invitation to this session. The complete response looks like `{"state":"playing","version":1,"remaining":9}`. No identity, turn, deadline, route or reward details are shared. Viewers cannot confirm readiness or move in this match. They use no match slots and earn no award.
+3. Either player can send the invitation body to `spectator.revoke`. The next read returns 404. A revoked login returns 401 and a fresh login needs another invitation. An existing viewer may read the final pile until expiry. A first read after the finish, a decline, an expired match or an expired invitation returns 404.
+
+Invitations survive an application restart within their deadline. A database crash or backup restore can clear them. Reinvite if needed. After building, run `python3 -B tools/spectators.py` to check the field list, two concurrent claims, login revocation and slot usage.

@@ -1,5 +1,6 @@
 //! Optional persistent API. The relay does not depend on a running database.
 mod admin;
+pub(crate) mod arena_resume;
 mod auth;
 mod budget;
 mod cluster;
@@ -7,12 +8,19 @@ mod data;
 mod dispatch;
 mod economy;
 mod game;
+mod incidents;
 mod lease;
 mod lobby;
+pub(crate) mod lobby_room;
+mod match_recovery;
 mod party;
 mod rules;
+mod season;
 mod social;
+mod spectator;
 mod stream;
+mod team;
+mod tournament;
 
 use crate::server::{Reply, response};
 use deadpool_postgres::{Manager, Pool};
@@ -48,6 +56,13 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0016_cluster.sql"),
     include_str!("../../migrations/0017_accounts.sql"),
     include_str!("../../migrations/0018_dispatch.sql"),
+    include_str!("../../migrations/0019_match_recovery.sql"),
+    include_str!("../../migrations/0020_admission.sql"),
+    include_str!("../../migrations/0021_assignment.sql"),
+    include_str!("../../migrations/0022_arena_resume.sql"),
+    include_str!("../../migrations/0023_team_game.sql"),
+    include_str!("../../migrations/0024_competition.sql"),
+    include_str!("../../migrations/0025_incidents.sql"),
 ];
 
 #[derive(Debug)]
@@ -122,6 +137,8 @@ impl Window {
 
 #[derive(Clone)]
 pub struct Api {
+    pub(crate) arena_resume: Option<bool>,
+    lobby_rooms: lobby_room::Rooms,
     pool: Pool,
     cluster: Option<cluster::Config>,
     node: Arc<str>,
@@ -131,7 +148,7 @@ pub struct Api {
     waiters: Arc<tokio::sync::Semaphore>,
 }
 
-pub async fn setup(dsn: &str, migrate: bool, admin: Option<&str>) -> Result<Api, &'static str> {
+fn configured(dsn: &str, migrate: bool, admin: Option<&str>) -> Result<Api, &'static str> {
     let admin_hash = match admin {
         Some(key)
             if (32..=128).contains(&key.len())
@@ -159,6 +176,8 @@ pub async fn setup(dsn: &str, migrate: bool, admin: Option<&str>) -> Result<Api,
     getrandom::fill(&mut nonce).map_err(|_| "node identity unavailable")?;
     let nonce = u128::from_be_bytes(nonce);
     let api = Api {
+        arena_resume: None,
+        lobby_rooms: Default::default(),
         pool,
         cluster: if migrate {
             None
@@ -174,6 +193,65 @@ pub async fn setup(dsn: &str, migrate: bool, admin: Option<&str>) -> Result<Api,
             count: 0,
         })),
     };
+    Ok(api)
+}
+
+// Check the same settings and game versions as startup without registering a
+// replacement worker. Even a valid node name may already own live matches.
+pub(crate) async fn diagnose(dsn: &str, admin: Option<&str>) -> Result<i32, &'static str> {
+    let api = configured(dsn, false, admin)?;
+    let unavailable = "database unavailable, check KELDRYON_DATABASE_URL and PostgreSQL";
+    let missing = "schema behind, back up first then run keldryon migrate";
+    let incompatible = "unexpected schema, check the matching binary and backup";
+    let inspect = async {
+        let mut conn = api.pool.get().await.map_err(|_| unavailable)?;
+        let tx = conn
+            .build_transaction()
+            .read_only(true)
+            .start()
+            .await
+            .map_err(|_| unavailable)?;
+        let version: i32 = tx
+            .query_one("SELECT current_setting('server_version_num')::int", &[])
+            .await
+            .map_err(|_| unavailable)?
+            .try_get(0)
+            .map_err(|_| unavailable)?;
+        let rows = tx
+            .query(
+                "SELECT version FROM keldryon.schema_migrations ORDER BY version",
+                &[],
+            )
+            .await
+            .map_err(|e| match e.code() {
+                Some(&SqlState::UNDEFINED_TABLE | &SqlState::INVALID_SCHEMA_NAME) => missing,
+                _ => unavailable,
+            })?;
+        if rows.len() > MIGRATIONS.len()
+            || rows
+                .iter()
+                .enumerate()
+                .any(|(i, row)| row.try_get::<_, i32>(0).ok() != Some(i as i32 + 1))
+        {
+            return Err(incompatible);
+        }
+        if rows.len() < MIGRATIONS.len() {
+            return Err(missing);
+        }
+        dispatch::check_versions(&tx)
+            .await
+            .map_err(|_| incompatible)?;
+        team::check_versions(&tx).await.map_err(|_| incompatible)?;
+        tx.rollback().await.map_err(|_| unavailable)?;
+        Ok(version)
+    };
+    timeout(Duration::from_secs(5), inspect)
+        .await
+        .map_err(|_| unavailable)?
+}
+
+pub async fn setup(dsn: &str, migrate: bool, admin: Option<&str>) -> Result<Api, &'static str> {
+    let api = configured(dsn, migrate, admin)?;
     timeout(Duration::from_secs(15), api.prepare(migrate))
         .await
         .map_err(|_| "database startup timed out")?
@@ -230,6 +308,7 @@ impl Api {
             }
         }
         dispatch::check_versions(&tx).await?;
+        team::check_versions(&tx).await?;
         if let Some(config) = &self.cluster {
             cluster::register(&tx, &self.node, config).await?;
         }
@@ -254,7 +333,7 @@ impl Api {
         } else {
             None
         };
-        if matches!(op, "auth.login" | "auth.register" | "auth.login_external")
+        if crate::admission::login(op)
             && !self
                 .login_attempts
                 .lock()
@@ -263,7 +342,9 @@ impl Api {
         {
             return Err(ApiError::new(429, "rate_limited"));
         }
+        let wait = crate::metrics::POOL.start();
         let mut conn = self.pool.get().await.map_err(|_| ApiError::unavailable())?;
+        drop(wait);
         let tx = conn.transaction().await?;
         // A suspended writer cannot run Tokio deadlines. Let PostgreSQL roll
         // back an abandoned transaction even while its TCP connection survives.
@@ -274,21 +355,31 @@ impl Api {
         )
         .await?;
         let result = if let Some((owner, digest)) = admin_digest {
-            let access = admin::authorize(&tx, op, owner, &digest).await?;
-            match op {
-                "admin.budget" | "admin.limit" | "admin.reserve" | "admin.quote"
-                | "admin.statement" => budget::handle(&tx, op, input).await?,
-                "admin.nodes" | "admin.drain" => cluster::handle(&tx, op, input).await?,
-                "admin.identity_proof" => auth::identity_proof(&tx, input).await?,
-                "admin.rule" | "admin.allocate" => {
-                    dispatch::manage(&tx, op, input, &self.node).await?
-                }
-                _ => admin::handle(&tx, op, input, access).await?,
+            let staff = admin::authenticate(&tx, owner, &digest).await?;
+            let tracked = incidents::tracked(op);
+            if tracked {
+                tx.batch_execute("SAVEPOINT operation").await?;
             }
+            let mut target_role = None;
+            let result = admin::handle(&tx, op, input, &staff, &self.node, &mut target_role).await;
+            if tracked {
+                // Commit a refusal without committing any partial business changes.
+                if result.is_err() {
+                    tx.batch_execute("ROLLBACK TO SAVEPOINT operation").await?;
+                }
+                incidents::record(&tx, op, &staff.role, target_role, &result).await?;
+                if let Err(error) = result {
+                    tx.commit().await?;
+                    return Err(error);
+                }
+            }
+            result?
         } else if op.starts_with("server.") {
             dispatch::server(&tx, op, input, token, &self.node).await?
         } else if op.starts_with("auth.") {
             auth::handle(&tx, token, op, input).await?
+        } else if op.starts_with("spectator.") {
+            spectator::handle(&tx, token, op, input).await?
         } else {
             let actor = auth::authenticate(&tx, token).await?;
             match op.split_once('.').map(|pair| pair.0) {
@@ -300,6 +391,9 @@ impl Api {
                     dispatch::player(&tx, actor, op, input).await?
                 }
                 Some("queue" | "match") => game::handle(&tx, actor, op, input, &self.node).await?,
+                Some("season") => season::handle(&tx, op, input).await?,
+                Some("team") => team::handle(&tx, actor, op, input, &self.node).await?,
+                Some("tournament") => tournament::handle(&tx, actor, op, input, &self.node).await?,
                 Some("party") => party::handle(&tx, actor, op, input).await?,
                 Some("lobby") => lobby::handle(&tx, actor, op, input, &self.node).await?,
                 Some("friend" | "group" | "chat" | "notification") => {
@@ -330,7 +424,38 @@ impl Api {
         Ok(result)
     }
 
-    async fn rpc(&self, req: Request<Incoming>) -> ApiResult {
+    // Quota is charged separately from the game transaction. An RPC error
+    // or lost response still consumes admission, without holding the shared
+    // counter lock during a turn or a long-poll. This grants no access.
+    async fn admit(&self, op: &str, token: Option<&str>) -> Result<(), ApiError> {
+        let mut conn = self.pool.get().await.map_err(|_| ApiError::unavailable())?;
+        let tx = conn.transaction().await?;
+        tx.batch_execute(
+            "SET LOCAL statement_timeout='2500ms';
+             SET LOCAL lock_timeout='1500ms';
+             SET LOCAL idle_in_transaction_session_timeout='1s'",
+        )
+        .await?;
+        let digest = token.map(|t| Sha256::digest(t).to_vec());
+        let row = tx
+            .query_one(
+                "SELECT CASE WHEN NOT keldryon.take_request(-1,6000) THEN false
+                WHEN $1 THEN keldryon.take_request(-2,120)
+                ELSE COALESCE((SELECT keldryon.take_request(account_id,240)
+                    FROM keldryon.sessions
+                    WHERE token_hash=$2 AND expires_at>statement_timestamp()),true)
+             END",
+                &[&crate::admission::login(op), &digest],
+            )
+            .await?;
+        tx.commit().await?;
+        if !row.try_get::<_, bool>(0)? {
+            return Err(ApiError::new(429, "rate_limited"));
+        }
+        Ok(())
+    }
+
+    async fn rpc(&self, req: Request<Incoming>, limited: bool) -> ApiResult {
         let (parts, body) = req.into_parts();
         let op = parts
             .uri
@@ -367,6 +492,9 @@ impl Api {
             .map_err(|_| ApiError::new(413, "too_large"))?
             .to_bytes();
         let input = serde_json::from_slice(&body).map_err(|_| ApiError::bad())?;
+        if limited {
+            self.admit(op, token).await?;
+        }
         self.call(op, token, input).await
     }
 }
@@ -380,6 +508,10 @@ fn reply(result: ApiResult) -> Reply {
         ),
     };
     let mut r = response(status, value.to_string());
+    if status == StatusCode::TOO_MANY_REQUESTS && value["error"] == "rate_limited" {
+        r.headers_mut()
+            .insert(header::RETRY_AFTER, header::HeaderValue::from_static("60"));
+    }
     r.headers_mut().insert(
         header::CONTENT_TYPE,
         header::HeaderValue::from_static("application/json"),
@@ -387,18 +519,66 @@ fn reply(result: ApiResult) -> Reply {
     r
 }
 
-pub async fn rpc(api: Option<&Api>, req: Request<Incoming>) -> Reply {
+pub(crate) async fn metrics(
+    api: Option<&Api>,
+    headers: &hyper::HeaderMap,
+    hub: &crate::rooms::Hub,
+) -> Reply {
+    let Some((api, expected)) = api.and_then(|api| api.admin_hash.map(|key| (api, key))) else {
+        return response(StatusCode::NOT_FOUND, "not_found");
+    };
+    let mut values = headers.get_all(header::AUTHORIZATION).iter();
+    let valid = values
+        .next()
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .is_some_and(|key| bool::from(expected.ct_eq(&Sha256::digest(key))));
+    if !crate::console::local_request(headers) || !valid || values.next().is_some() {
+        return reply(Err(ApiError::forbidden()));
+    }
+    let mut snapshot = crate::metrics::snapshot();
+    snapshot["relay"] = hub.state().occupancy();
+    let status = api.pool.status();
+    snapshot["pool_active"] = json!(status.size.saturating_sub(status.available));
+    snapshot["pool_waiting"] = json!(status.waiting);
+    // Do not queue an operator read in front of live work during saturation.
+    if status.available == 0 && status.size == status.max_size {
+        snapshot["project"] = Value::Null;
+        return reply(Ok(snapshot));
+    }
+    snapshot["project"]=timeout(Duration::from_millis(500),async {
+        let mut db=api.pool.get().await.ok()?;
+        let tx=db.transaction().await.ok()?;
+        tx.batch_execute("SET LOCAL statement_timeout='300ms'").await.ok()?;
+        let row=tx.query_one("SELECT json_build_object(
+            'waiting',(SELECT count(*) FROM keldryon.game_queue WHERE deadline>statement_timestamp())
+                      + (SELECT coalesce(sum(team_size),0) FROM keldryon.team_queue WHERE deadline>statement_timestamp()),
+            'playing',(SELECT count(*) FROM keldryon.match_state WHERE state='playing'),
+            'epoch_changes',(SELECT coalesce(sum(epoch-1),0) FROM keldryon.match_leases))",&[]).await.ok()?;
+        tx.commit().await.ok()?;
+        row.try_get(0).ok()
+    }).await.ok().flatten().unwrap_or(Value::Null);
+    reply(Ok(snapshot))
+}
+
+pub async fn rpc(api: Option<&Api>, req: Request<Incoming>, limited: bool) -> Reply {
     if !crate::console::local_request(req.headers()) {
         return reply(Err(ApiError::forbidden()));
     }
     let Some(api) = api else {
         return reply(Err(ApiError::new(503, "database_disabled")));
     };
-    reply(
-        timeout(Duration::from_secs(4), api.rpc(req))
-            .await
-            .unwrap_or_else(|_| Err(ApiError::unavailable())),
-    )
+    let _timer = crate::metrics::RPC.start();
+    let result = timeout(Duration::from_secs(4), api.rpc(req, limited))
+        .await
+        .unwrap_or_else(|_| Err(ApiError::unavailable()));
+    if let Err(error) = &result {
+        crate::metrics::ERRORS.bump();
+        if error.status == 429 {
+            crate::metrics::RATE_LIMITED.bump();
+        }
+    }
+    reply(result)
 }
 
 pub async fn ready(api: Option<&Api>) -> Reply {

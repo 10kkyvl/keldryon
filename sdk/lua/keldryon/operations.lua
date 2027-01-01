@@ -20,6 +20,29 @@
 ---@field second_ticket string
 ---@field server_token string
 
+---@class (exact) Keldryon.admin_assign.Input
+---@field match_id number
+---@field server string
+---@field server_token string
+
+---@class (exact) Keldryon.admin_assign.Output
+---@field created boolean
+---@field first_id number
+---@field first_ticket string
+---@field match_id number
+---@field second_id number
+---@field second_ticket string
+
+---@class (exact) Keldryon.admin_assignment.Input
+---@field action string
+---@field match_id number
+---@field server string
+
+---@class (exact) Keldryon.admin_assignment.Output
+---@field expires_at number|Keldryon.Null
+---@field state string
+---@field winner_id number|Keldryon.Null
+
 ---@class (exact) Keldryon.admin_audit.Input
 
 ---@class (exact) Keldryon.admin_audit.Output.events.Item
@@ -80,6 +103,26 @@
 ---@field expires_at number
 ---@field proof string
 ---@field provider string
+
+---@class (exact) Keldryon.admin_incidents.Input
+---@field action? string
+---@field after? number
+---@field from_ms? number
+---@field operation_id? string
+---@field to_ms? number
+
+---@class (exact) Keldryon.admin_incidents.Output.events.Item
+---@field action string
+---@field created_at number
+---@field id number
+---@field operation_id string
+---@field outcome string
+---@field role string
+---@field target_role string|Keldryon.Null
+
+---@class (exact) Keldryon.admin_incidents.Output
+---@field events table<integer, Keldryon.admin_incidents.Output.events.Item>
+---@field next number|Keldryon.Null
 
 ---@class (exact) Keldryon.admin_limit.Input
 ---@field cap_cents number
@@ -979,6 +1022,22 @@
 ---@field state string
 ---@field turn_seconds number|Keldryon.Null
 
+---@class (exact) Keldryon.season_top.Input
+---@field after? number
+---@field limit? number
+---@field month? string
+
+---@class (exact) Keldryon.season_top.Output.items.Item
+---@field account_id number
+---@field rank number
+---@field score number
+
+---@class (exact) Keldryon.season_top.Output
+---@field closed boolean
+---@field ends_at string
+---@field items table<integer, Keldryon.season_top.Output.items.Item>
+---@field starts_at string
+
 ---@class (exact) Keldryon.server_result.Input
 ---@field match_id number
 ---@field simulation_ns number
@@ -993,6 +1052,187 @@
 
 ---@class (exact) Keldryon.server_started.Output
 ---@field started boolean
+
+---@class (exact) Keldryon.spectator_get.Input
+---@field match_id number
+
+---@class (exact) Keldryon.spectator_get.Output
+---@field remaining number
+---@field state string
+---@field version number
+
+---@class (exact) Keldryon.spectator_invite.Input
+---@field match_id number
+---@field player_id number
+
+---@class (exact) Keldryon.spectator_invite.Output
+---@field expires_at number
+
+---@class (exact) Keldryon.spectator_revoke.Input
+---@field match_id number
+---@field player_id number
+
+---@class (exact) Keldryon.spectator_revoke.Output
+---@field revoked boolean
+
+---@class (exact) Keldryon.team_cancel.Input
+---@field queue_id number
+
+---@class (exact) Keldryon.team_cancel.Output
+---@field cancelled boolean
+
+---@class (exact) Keldryon.team_current.Input
+
+---@class (exact) Keldryon.team_current.Output
+---@field expires_at number|Keldryon.Null
+---@field match_id number|Keldryon.Null
+---@field queue_id number|Keldryon.Null
+---@field state string
+
+---@class (exact) Keldryon.team_get.Input
+---@field match_id number
+
+---@class (exact) Keldryon.team_get.Output.seats.Item
+---@field account_id number
+---@field ready boolean
+---@field team number
+
+---@class (exact) Keldryon.team_get.Output
+---@field board Keldryon.Json
+---@field expires_at number|Keldryon.Null
+---@field match_id number
+---@field region string
+---@field revision number
+---@field ruleset string
+---@field seats table<integer, Keldryon.team_get.Output.seats.Item>
+---@field state string
+---@field version number
+---@field winner_team number|Keldryon.Null
+
+---@class (exact) Keldryon.team_history.Input
+---@field before? number
+---@field limit? number
+
+---@class (exact) Keldryon.team_history.Output.items.Item
+---@field match_id number
+---@field revision number
+---@field ruleset string
+---@field team number
+---@field winner_team number
+---@field won boolean
+
+---@class (exact) Keldryon.team_history.Output
+---@field items table<integer, Keldryon.team_history.Output.items.Item>
+
+---@class (exact) Keldryon.team_join.Input
+---@field latency_ms? number
+---@field party_id number
+---@field region string
+---@field revision number
+
+---@class (exact) Keldryon.team_join.Output
+---@field expires_at number|Keldryon.Null
+---@field match_id number|Keldryon.Null
+---@field queue_id number|Keldryon.Null
+---@field state string
+
+---@class (exact) Keldryon.team_move.Input
+---@field command Keldryon.Json
+---@field match_id number
+---@field version number
+
+---@class (exact) Keldryon.team_move.Output.seats.Item
+---@field account_id number
+---@field ready boolean
+---@field team number
+
+---@class (exact) Keldryon.team_move.Output
+---@field board Keldryon.Json
+---@field expires_at number|Keldryon.Null
+---@field match_id number
+---@field region string
+---@field revision number
+---@field ruleset string
+---@field seats table<integer, Keldryon.team_move.Output.seats.Item>
+---@field state string
+---@field version number
+---@field winner_team number|Keldryon.Null
+
+---@class (exact) Keldryon.team_ready.Input
+---@field accept boolean
+---@field match_id number
+---@field region? string
+
+---@class (exact) Keldryon.team_ready.Output.seats.Item
+---@field account_id number
+---@field ready boolean
+---@field team number
+
+---@class (exact) Keldryon.team_ready.Output
+---@field board Keldryon.Json
+---@field expires_at number|Keldryon.Null
+---@field match_id number
+---@field region string
+---@field revision number
+---@field ruleset string
+---@field seats table<integer, Keldryon.team_ready.Output.seats.Item>
+---@field state string
+---@field version number
+---@field winner_team number|Keldryon.Null
+
+---@class (exact) Keldryon.tournament_create.Input
+---@field region string
+
+---@class (exact) Keldryon.tournament_create.Output
+---@field tournament_id number
+
+---@class (exact) Keldryon.tournament_get.Input
+---@field tournament_id number
+
+---@class (exact) Keldryon.tournament_get.Output.slots.Item
+---@field expires_at number|Keldryon.Null
+---@field first_id number|Keldryon.Null
+---@field match_id number|Keldryon.Null
+---@field second_id number|Keldryon.Null
+---@field slot number
+---@field state string
+---@field winner_id number|Keldryon.Null
+
+---@class (exact) Keldryon.tournament_get.Output
+---@field owner_id number
+---@field players table<integer, number>
+---@field region string
+---@field slots table<integer, Keldryon.tournament_get.Output.slots.Item>
+---@field state string
+---@field tournament_id number
+---@field winner_id number|Keldryon.Null
+
+---@class (exact) Keldryon.tournament_join.Input
+---@field tournament_id number
+
+---@class (exact) Keldryon.tournament_join.Output
+---@field tournament_id number
+
+---@class (exact) Keldryon.tournament_play.Input
+---@field slot number
+---@field tournament_id number
+
+---@class (exact) Keldryon.tournament_play.Output
+---@field match_id number
+
+---@class (exact) Keldryon.tournament_result.Input
+---@field match_id number
+---@field slot number
+---@field tournament_id number
+
+---@class (exact) Keldryon.tournament_result.Output
+---@field winner_id number
+
+---@class (exact) Keldryon.tournament_start.Input
+---@field tournament_id number
+
+---@class (exact) Keldryon.tournament_start.Output
+---@field tournament_id number
 
 ---@class (exact) Keldryon.wallet_get.Input
 
@@ -1016,11 +1256,14 @@
 ---@class Keldryon.Admin: Keldryon.Client
 ---@field admin_access fun(self: Keldryon.Admin, input: Keldryon.admin_access.Input): Keldryon.admin_access.Output?, Keldryon.Error?
 ---@field admin_allocate fun(self: Keldryon.Admin, input: Keldryon.admin_allocate.Input): Keldryon.admin_allocate.Output?, Keldryon.Error?
+---@field admin_assign fun(self: Keldryon.Admin, input: Keldryon.admin_assign.Input): Keldryon.admin_assign.Output?, Keldryon.Error?
+---@field admin_assignment fun(self: Keldryon.Admin, input: Keldryon.admin_assignment.Input): Keldryon.admin_assignment.Output?, Keldryon.Error?
 ---@field admin_audit fun(self: Keldryon.Admin, input: Keldryon.admin_audit.Input): Keldryon.admin_audit.Output?, Keldryon.Error?
 ---@field admin_budget fun(self: Keldryon.Admin, input: Keldryon.admin_budget.Input): Keldryon.admin_budget.Output?, Keldryon.Error?
 ---@field admin_drain fun(self: Keldryon.Admin, input: Keldryon.admin_drain.Input): Keldryon.admin_drain.Output?, Keldryon.Error?
 ---@field admin_grant fun(self: Keldryon.Admin, input: Keldryon.admin_grant.Input): Keldryon.admin_grant.Output?, Keldryon.Error?
 ---@field admin_identity_proof fun(self: Keldryon.Admin, input: Keldryon.admin_identity_proof.Input): Keldryon.admin_identity_proof.Output?, Keldryon.Error?
+---@field admin_incidents fun(self: Keldryon.Admin, input: Keldryon.admin_incidents.Input): Keldryon.admin_incidents.Output?, Keldryon.Error?
 ---@field admin_limit fun(self: Keldryon.Admin, input: Keldryon.admin_limit.Input): Keldryon.admin_limit.Output?, Keldryon.Error?
 ---@field admin_me fun(self: Keldryon.Admin, input: Keldryon.admin_me.Input): Keldryon.admin_me.Output?, Keldryon.Error?
 ---@field admin_nodes fun(self: Keldryon.Admin, input: Keldryon.admin_nodes.Input): Keldryon.admin_nodes.Output?, Keldryon.Error?
@@ -1115,6 +1358,23 @@
 ---@field profile_put fun(self: Keldryon.Player, input: Keldryon.profile_put.Input): Keldryon.profile_put.Output?, Keldryon.Error?
 ---@field queue_cancel fun(self: Keldryon.Player, input: Keldryon.queue_cancel.Input): Keldryon.queue_cancel.Output?, Keldryon.Error?
 ---@field queue_join fun(self: Keldryon.Player, input: Keldryon.queue_join.Input): Keldryon.queue_join.Output?, Keldryon.Error?
+---@field season_top fun(self: Keldryon.Player, input: Keldryon.season_top.Input): Keldryon.season_top.Output?, Keldryon.Error?
+---@field spectator_get fun(self: Keldryon.Player, input: Keldryon.spectator_get.Input): Keldryon.spectator_get.Output?, Keldryon.Error?
+---@field spectator_invite fun(self: Keldryon.Player, input: Keldryon.spectator_invite.Input): Keldryon.spectator_invite.Output?, Keldryon.Error?
+---@field spectator_revoke fun(self: Keldryon.Player, input: Keldryon.spectator_revoke.Input): Keldryon.spectator_revoke.Output?, Keldryon.Error?
+---@field team_cancel fun(self: Keldryon.Player, input: Keldryon.team_cancel.Input): Keldryon.team_cancel.Output?, Keldryon.Error?
+---@field team_current fun(self: Keldryon.Player, input: Keldryon.team_current.Input): Keldryon.team_current.Output?, Keldryon.Error?
+---@field team_get fun(self: Keldryon.Player, input: Keldryon.team_get.Input): Keldryon.team_get.Output?, Keldryon.Error?
+---@field team_history fun(self: Keldryon.Player, input: Keldryon.team_history.Input): Keldryon.team_history.Output?, Keldryon.Error?
+---@field team_join fun(self: Keldryon.Player, input: Keldryon.team_join.Input): Keldryon.team_join.Output?, Keldryon.Error?
+---@field team_move fun(self: Keldryon.Player, input: Keldryon.team_move.Input): Keldryon.team_move.Output?, Keldryon.Error?
+---@field team_ready fun(self: Keldryon.Player, input: Keldryon.team_ready.Input): Keldryon.team_ready.Output?, Keldryon.Error?
+---@field tournament_create fun(self: Keldryon.Player, input: Keldryon.tournament_create.Input): Keldryon.tournament_create.Output?, Keldryon.Error?
+---@field tournament_get fun(self: Keldryon.Player, input: Keldryon.tournament_get.Input): Keldryon.tournament_get.Output?, Keldryon.Error?
+---@field tournament_join fun(self: Keldryon.Player, input: Keldryon.tournament_join.Input): Keldryon.tournament_join.Output?, Keldryon.Error?
+---@field tournament_play fun(self: Keldryon.Player, input: Keldryon.tournament_play.Input): Keldryon.tournament_play.Output?, Keldryon.Error?
+---@field tournament_result fun(self: Keldryon.Player, input: Keldryon.tournament_result.Input): Keldryon.tournament_result.Output?, Keldryon.Error?
+---@field tournament_start fun(self: Keldryon.Player, input: Keldryon.tournament_start.Input): Keldryon.tournament_start.Output?, Keldryon.Error?
 ---@field wallet_get fun(self: Keldryon.Player, input: Keldryon.wallet_get.Input): Keldryon.wallet_get.Output?, Keldryon.Error?
 ---@field wallet_history fun(self: Keldryon.Player, input: Keldryon.wallet_history.Input): Keldryon.wallet_history.Output?, Keldryon.Error?
 
@@ -1130,11 +1390,14 @@
 return {
     ["admin.access"] = {role = "admin", input = {["disabled"] = "boolean", ["id"] = "number"}, output = {["disabled"] = "boolean", ["revoked"] = "number"}},
     ["admin.allocate"] = {role = "admin", input = {["match_id"] = "number", ["server"] = "string"}, output = {["first_id"] = "number", ["first_ticket"] = "string", ["match_id"] = "number", ["second_id"] = "number", ["second_ticket"] = "string", ["server_token"] = "string"}},
+    ["admin.assign"] = {role = "admin", input = {["match_id"] = "number", ["server"] = "string", ["server_token"] = "string"}, output = {["created"] = "boolean", ["first_id"] = "number", ["first_ticket"] = "string", ["match_id"] = "number", ["second_id"] = "number", ["second_ticket"] = "string"}},
+    ["admin.assignment"] = {role = "admin", input = {["action"] = "string", ["match_id"] = "number", ["server"] = "string"}, output = {["expires_at"] = "number?", ["state"] = "string", ["winner_id"] = "number?"}},
     ["admin.audit"] = {role = "admin", input = {}, output = {["events"] = {{["account_id"] = "number", ["action"] = "string", ["created_at"] = "number", ["id"] = "number", ["revoked"] = "number"}}}},
     ["admin.budget"] = {role = "admin", input = {}, output = {["active"] = "number", ["cap_cents"] = "number", ["enabled"] = "boolean", ["period"] = "string", ["remaining_cents"] = "number", ["reserved_cents"] = "number", ["revision"] = "number", ["slots"] = "number", ["threshold"] = "number"}},
     ["admin.drain"] = {role = "admin", input = {["generation"] = "number", ["name"] = "string", ["seconds"] = "number"}, output = {["active"] = "number", ["alive"] = "boolean", ["drain_until"] = "number?", ["expires_at"] = "number", ["free"] = "number", ["generation"] = "number", ["name"] = "string", ["node"] = "string", ["overdue"] = "boolean", ["region"] = "string", ["slots"] = "number"}},
     ["admin.grant"] = {role = "admin", input = {["role"] = "string"}, output = {["id"] = "number", ["role"] = "string", ["token"] = "string"}},
     ["admin.identity_proof"] = {role = "admin", input = {["purpose"] = "string", ["subject"] = "string", ["target_id"] = "number?"}, output = {["expires_at"] = "number", ["proof"] = "string", ["provider"] = "string"}},
+    ["admin.incidents"] = {role = "admin", input = {["action?"] = "string", ["after?"] = "number", ["from_ms?"] = "number", ["operation_id?"] = "string", ["to_ms?"] = "number"}, output = {["events"] = {{["action"] = "string", ["created_at"] = "number", ["id"] = "number", ["operation_id"] = "string", ["outcome"] = "string", ["role"] = "string", ["target_role"] = "string?"}}, ["next"] = "number?"}},
     ["admin.limit"] = {role = "admin", input = {["cap_cents"] = "number", ["enabled"] = "boolean", ["revision"] = "number"}, output = {["active"] = "number", ["cap_cents"] = "number", ["enabled"] = "boolean", ["period"] = "string", ["remaining_cents"] = "number", ["reserved_cents"] = "number", ["revision"] = "number", ["slots"] = "number", ["threshold"] = "number"}},
     ["admin.me"] = {role = "admin", input = {}, output = {["id"] = "number?", ["role"] = "string"}},
     ["admin.nodes"] = {role = "admin", input = {}, output = {["nodes"] = {{["active"] = "number", ["alive"] = "boolean", ["drain_until"] = "number?", ["expires_at"] = "number", ["free"] = "number", ["generation"] = "number", ["name"] = "string", ["node"] = "string", ["overdue"] = "boolean", ["region"] = "string", ["slots"] = "number"}}}},
@@ -1230,8 +1493,25 @@ return {
     ["profile.put"] = {role = "player", input = {["data"] = "json", ["owner_id"] = "number", ["version"] = "number"}, output = {["data"] = "json", ["owner_id"] = "number", ["version"] = "number"}},
     ["queue.cancel"] = {role = "player", input = {["queue_id"] = "number"}, output = {["cancelled"] = "boolean"}},
     ["queue.join"] = {role = "player", input = {["max_win_gap?"] = "number", ["region"] = "string", ["ruleset?"] = "string", ["turn_seconds"] = "number"}, output = {["expires_at"] = "number?", ["match_id"] = "number?", ["queue_id"] = "number?", ["region"] = "string?", ["state"] = "string", ["turn_seconds"] = "number?"}},
+    ["season.top"] = {role = "player", input = {["after?"] = "number", ["limit?"] = "number", ["month?"] = "string"}, output = {["closed"] = "boolean", ["ends_at"] = "string", ["items"] = {{["account_id"] = "number", ["rank"] = "number", ["score"] = "number"}}, ["starts_at"] = "string"}},
     ["server.result"] = {role = "server", input = {["match_id"] = "number", ["simulation_ns"] = "number", ["ticks"] = "number", ["winner_id"] = "number"}, output = {["recorded"] = "boolean"}},
     ["server.started"] = {role = "server", input = {["match_id"] = "number"}, output = {["started"] = "boolean"}},
+    ["spectator.get"] = {role = "player", input = {["match_id"] = "number"}, output = {["remaining"] = "number", ["state"] = "string", ["version"] = "number"}},
+    ["spectator.invite"] = {role = "player", input = {["match_id"] = "number", ["player_id"] = "number"}, output = {["expires_at"] = "number"}},
+    ["spectator.revoke"] = {role = "player", input = {["match_id"] = "number", ["player_id"] = "number"}, output = {["revoked"] = "boolean"}},
+    ["team.cancel"] = {role = "player", input = {["queue_id"] = "number"}, output = {["cancelled"] = "boolean"}},
+    ["team.current"] = {role = "player", input = {}, output = {["expires_at"] = "number?", ["match_id"] = "number?", ["queue_id"] = "number?", ["state"] = "string"}},
+    ["team.get"] = {role = "player", input = {["match_id"] = "number"}, output = {["board"] = "json", ["expires_at"] = "number?", ["match_id"] = "number", ["region"] = "string", ["revision"] = "number", ["ruleset"] = "string", ["seats"] = {{["account_id"] = "number", ["ready"] = "boolean", ["team"] = "number"}}, ["state"] = "string", ["version"] = "number", ["winner_team"] = "number?"}},
+    ["team.history"] = {role = "player", input = {["before?"] = "number", ["limit?"] = "number"}, output = {["items"] = {{["match_id"] = "number", ["revision"] = "number", ["ruleset"] = "string", ["team"] = "number", ["winner_team"] = "number", ["won"] = "boolean"}}}},
+    ["team.join"] = {role = "player", input = {["latency_ms?"] = "number", ["party_id"] = "number", ["region"] = "string", ["revision"] = "number"}, output = {["expires_at"] = "number?", ["match_id"] = "number?", ["queue_id"] = "number?", ["state"] = "string"}},
+    ["team.move"] = {role = "player", input = {["command"] = "json", ["match_id"] = "number", ["version"] = "number"}, output = {["board"] = "json", ["expires_at"] = "number?", ["match_id"] = "number", ["region"] = "string", ["revision"] = "number", ["ruleset"] = "string", ["seats"] = {{["account_id"] = "number", ["ready"] = "boolean", ["team"] = "number"}}, ["state"] = "string", ["version"] = "number", ["winner_team"] = "number?"}},
+    ["team.ready"] = {role = "player", input = {["accept"] = "boolean", ["match_id"] = "number", ["region?"] = "string"}, output = {["board"] = "json", ["expires_at"] = "number?", ["match_id"] = "number", ["region"] = "string", ["revision"] = "number", ["ruleset"] = "string", ["seats"] = {{["account_id"] = "number", ["ready"] = "boolean", ["team"] = "number"}}, ["state"] = "string", ["version"] = "number", ["winner_team"] = "number?"}},
+    ["tournament.create"] = {role = "player", input = {["region"] = "string"}, output = {["tournament_id"] = "number"}},
+    ["tournament.get"] = {role = "player", input = {["tournament_id"] = "number"}, output = {["owner_id"] = "number", ["players"] = {"number"}, ["region"] = "string", ["slots"] = {{["expires_at"] = "number?", ["first_id"] = "number?", ["match_id"] = "number?", ["second_id"] = "number?", ["slot"] = "number", ["state"] = "string", ["winner_id"] = "number?"}}, ["state"] = "string", ["tournament_id"] = "number", ["winner_id"] = "number?"}},
+    ["tournament.join"] = {role = "player", input = {["tournament_id"] = "number"}, output = {["tournament_id"] = "number"}},
+    ["tournament.play"] = {role = "player", input = {["slot"] = "number", ["tournament_id"] = "number"}, output = {["match_id"] = "number"}},
+    ["tournament.result"] = {role = "player", input = {["match_id"] = "number", ["slot"] = "number", ["tournament_id"] = "number"}, output = {["winner_id"] = "number"}},
+    ["tournament.start"] = {role = "player", input = {["tournament_id"] = "number"}, output = {["tournament_id"] = "number"}},
     ["wallet.get"] = {role = "player", input = {}, output = {["coins"] = "number"}},
     ["wallet.history"] = {role = "player", input = {["before?"] = "number", ["limit?"] = "number"}, output = {["items"] = {{["coins"] = "number", ["created_at"] = "string", ["id"] = "number", ["match_id"] = "number", ["points"] = "number"}}}},
 }

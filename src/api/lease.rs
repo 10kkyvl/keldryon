@@ -2,7 +2,7 @@
 //! Every ready check and move also has an independent two-second write fence.
 use super::{ApiError, ApiResult, game};
 use serde_json::json;
-use tokio_postgres::Transaction;
+use tokio_postgres::{Transaction, types::Type};
 
 fn not_owner() -> ApiError {
     ApiError::new(409, "not_owner")
@@ -22,7 +22,8 @@ pub(super) async fn route(
                        WHEN m.deadline > statement_timestamp() THEN n.expires_at END AS until_at
                 FROM keldryon.matches m LEFT JOIN keldryon.match_leases l USING (match_id)
                 LEFT JOIN keldryon.cluster_nodes n ON n.node=l.owner
-                WHERE m.match_id = $1 AND $2 IN (m.first_id, m.second_id)
+                WHERE m.match_id = $1 AND ($2 IN (m.first_id, m.second_id)
+                   OR EXISTS (SELECT FROM keldryon.team_seats WHERE match_id=$1 AND account_id=$2))
              )
              SELECT epoch, CASE WHEN until_at > statement_timestamp() THEN owner END,
                     CASE WHEN until_at > statement_timestamp()
@@ -50,14 +51,15 @@ pub(super) async fn acquire(
     // Only an existing owner may continue draining or use its own last slot.
     // A match predating the registry enters it on the next successful claim.
     let row = tx
-        .query_opt(
+        .query_typed_opt(
             "WITH participant AS (
                  SELECT m.match_id, l.region, l.owner,
                    CASE WHEN l.region IS NULL THEN l.expires_at
                         ELSE n.expires_at END > statement_timestamp() AS held
                  FROM keldryon.matches m LEFT JOIN keldryon.match_leases l USING(match_id)
                  LEFT JOIN keldryon.cluster_nodes n ON n.node=l.owner
-                 WHERE m.match_id = $1 AND $2 IN (m.first_id, m.second_id)
+                 WHERE m.match_id = $1 AND ($2 IN (m.first_id, m.second_id)
+                   OR EXISTS (SELECT FROM keldryon.team_seats WHERE match_id=$1 AND account_id=$2))
              ), claimed AS (
                  INSERT INTO keldryon.match_leases AS l (match_id, owner, epoch, expires_at, region)
                  SELECT p.match_id, $3, 1,
@@ -75,7 +77,7 @@ pub(super) async fn acquire(
                  RETURNING epoch
              )
              SELECT (SELECT epoch FROM claimed) FROM participant",
-            &[&match_id, &actor, &node],
+            &[(&match_id,Type::INT8), (&actor,Type::INT8), (&node,Type::TEXT)],
         )
         .await?
         .ok_or_else(ApiError::missing)?;
@@ -90,13 +92,13 @@ pub(super) async fn verify(
     node: &str,
     epoch: i64,
 ) -> Result<(), ApiError> {
-    tx.query_opt(
+    tx.query_typed_opt(
         "SELECT 1 FROM keldryon.match_leases l
          WHERE match_id = $1 AND owner = $2 AND epoch = $3 AND expires_at > clock_timestamp()
            AND (region IS NULL OR EXISTS (
              SELECT FROM keldryon.cluster_nodes n WHERE n.node=l.owner AND n.expires_at>clock_timestamp()
            ))",
-        &[&match_id, &node, &epoch],
+        &[(&match_id,Type::INT8), (&node,Type::TEXT), (&epoch,Type::INT8)],
     )
     .await?
     .ok_or_else(not_owner)?;

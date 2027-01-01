@@ -1,5 +1,7 @@
 # TypeScript clients for local RPC and guest rooms
 
+For a networked game, configure [HTTPS, WSS and trusted node addresses](gateway.md). Numeric port examples run on loopback.
+
 For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
 
 The [client](../sdk/index.ts) covers all persistent RPC operations. Use Node 26
@@ -201,7 +203,7 @@ python3 -B tools/alpha.py sdk
 
 ## Routing a move
 
-Use [routedMove](../sdk/routing.ts) for a versioned counter move across known workers. Pass a trusted map from the current opaque process IDs to loopback ports, one starting ID, a player token, the normal move input and optionally a total timeout in milliseconds (1–15000, default 6000). Obtain the map from your own launcher. Refresh it after a process restart. A player must never receive a registry administrator key.
+Use [routedMove](../sdk/routing.ts) for a versioned counter move across known workers. Pass a trusted map from the current opaque process IDs to HTTPS origins or a separate map of loopback ports, one starting ID, a player token, the normal move input and optionally a total timeout in milliseconds (1–15000, default 6000). Obtain the map from your own launcher. Refresh it after a process restart. A player must never receive a registry administrator key.
 
 ```ts
 import { routedMove } from "./sdk/routing.ts";
@@ -212,10 +214,56 @@ const { snapshot, source } = await routedMove(nodes, firstId, token, {
 });
 ```
 
-The helper checks the responding node ID, follows at most six attempts within one deadline and refuses unknown destinations and cycles. After an uncertain write it reads the committed state before considering one retry with the original version. A changed or terminal snapshot is returned with source `snapshot`. It does not prove which client advanced the game. A direct successful response uses source `reply`. If a retired generation sees an unowned match and refuses to claim it, the helper tries the next trusted peer. A `not_owner` rejection leaves the version unchanged. On timeout, `outcome_unknown` or exhausted routes, read the current snapshot before deciding whether to issue a new command.
+The helper checks the responding node ID, follows at most six attempts within one deadline and refuses unknown destinations and cycles. After an uncertain write it reads the committed state. HTTPS routing returns an unchanged live version as `outcome_unknown`. The legacy loopback helper can retry once with the original version. A changed or terminal snapshot is returned with source `snapshot`. It does not prove which client advanced the game. A direct successful response uses source `reply`. If a retired generation sees an unowned match and refuses to claim it, the helper tries the next trusted peer. A `not_owner` rejection leaves the version unchanged. On timeout, `outcome_unknown` or exhausted routes, read the current snapshot before deciding whether to issue a new command.
 
 ## Studio and account clients
 
 [Recoverable rotation](auth.md#recoverable-rotation) uses `rotateSecret(port, current, save)` and `resumeRotation(port, pending, save)` from [rotation.ts](../sdk/rotation.ts). Implement durable protected storage for the save callback before enabling this path. The [test](../sdk/rotation.mjs) simulates storage errors and discarded responses with an in-memory store.
 
 Use `serverClient(port, serverToken)` only in the trusted [dispatcher](dispatch.md). It exposes `server.started` and `server.result`. Godot uses the separate `server` scope for these calls. Keep the dispatcher and owner credentials out of client builds.
+
+## Resume a guest room
+
+With Node 26, run `python3 -B tools/examples.py --resume ts` after `cargo build --locked`. The [example](../sdk/examples/resume.mts) expects `resume=ok`. Both guests use `openRecoverableGuest(port)` from the guest module. Wait for `joined` before sending `{ op: "say", room, text, seq: guest.nextSequence }`. Read your own echo before the next send.
+
+On a transport loss use `guest = await guest.resume()`. For a deliberate interruption, first call `await guest.close()`. The replacement restores your ID and reads from the last cursor consumed by `next()`. If `guest.gap` is true, ask the game for a full snapshot. The relay stores only a short history. Compare the pending sequence with `guest.nextSequence` before deciding to resubmit the same command. Use `leave` and wait for `left` to give up the seat.
+
+A `still_connected` response means the previous socket is being released. Retry only while the reservation is valid. For `rate_limited` wait 10 seconds. On `invalid_resume`, `queue_full` or `session_expired`, start over. See [the wire contract](protocol.md).
+
+## Play an Arena match
+
+Run the [Node example](../sdk/examples/arena.mts) from the repository root with Node 26, the [Lua SDK dependencies](lua.md) for the opponent and [PostgreSQL 16 tools](clients.md).
+
+```sh
+cargo build --locked
+python3 -B tools/arena_clients.py ts
+```
+
+Expect `ts + lua worker arena=ok`, followed by both players swapping lanes and playing on both API clocks. The launcher creates and removes its own database.
+
+Import `openArena` from `@keldryon/sdk/arena` or `./sdk/arena.ts`. After [dispatch](dispatch.md), pass the result of `await player.arena.ticket({ match_id })` to `await openArena(match_id, ticket, ports)`. Use a trusted `Map<string, number>` of logical names to loopback ports. Read the first snapshot with `await arena.next()`, call `arena.send(true)` and read until `terminal`. Check `winner_id` in that snapshot and confirm the recorded result with `player.match.get({ match_id })` after settlement.
+
+On the [resumable API](arena.md), open or resume with `await openActiveArena(port, token, match_id)`. When `state.ready`, use `arena.send(true, state.accepted[state.seat] + 1)`. Both open functions accept an optional last `AbortSignal`. Calling `arena.close()` cancels a pending read with `cancelled`. A broken connection gives `transport`. An expired ticket window gives `ticket_expired` at the RPC. A standalone socket cannot resume.
+
+## Try the optional Unity client
+
+Use a source checkout. The experimental `sdk/unity` package generates public and player RPCs for one local server from `api/*.json`. It is separate from the five release SDKs. Use only disposable accounts. The C# client accepts an IPv4 loopback port and keeps the access token in memory.
+
+### Run the C# checks
+
+From the repository root, use Python 3.11+, .NET SDK 10 with its bundled Newtonsoft.Json, [PostgreSQL 16 tools](clients.md) and Godot 4.8. Set `GODOT_BIN` to the Godot executable.
+
+```sh
+cargo build --locked
+python3 -B tools/unity.py --engine "$GODOT_BIN"
+```
+
+Expect `.NET + Godot OK`. Both players read version 6 and the second player's win. The script verifies one reward in PostgreSQL. In a separate game it cancels a C# call after the server commits a move, then checks one RPC and one version change. The temporary database is removed on exit. Use `python3 -B tools/unity.py --types` for offline C# fixtures and a simulated delayed response alone. Neither command runs the Unity Editor.
+
+### Play in Unity
+
+1. Target Unity 2022.3 LTS on desktop. In Package Manager choose **Add package from disk** and select `sdk/unity/package.json`. The package requires `com.unity.nuget.newtonsoft-json` 3.2.1. Import its **Sparks** sample. Add `SparksScene` to an active object in an empty scene and keep port 8031 free.
+2. After building the server, run `python3 -B tools/unity.py --scene --engine "$GODOT_BIN"`. When the terminal says `Godot queued`, enter Play mode within 60 seconds. Look for `Sparks v6 won` in Unity and a successful database check in the terminal. For a player build, save the scene, include it in the desktop build and launch it on the same machine at that prompt. Restart the drill for each attempt.
+3. To check cancellation, repeat the drill and unload the scene while an RPC is pending. The object must receive no late update or exception. Stopping early interrupts the game, so the peer will time out. The scene captures `destroyCancellationToken` before the first await and checks cancellation before changing the object. A cancelled write can still commit. On return, read `match.get` using the saved match ID before deciding on another move.
+
+When updating, use the package and server from the same checkout and reimport the sample. For schema changes run `python3 -B sdk/generate_unity.py`, then `python3 -B sdk/generate_unity.py --check` and repeat both checks. Edit the generator instead of `Runtime/Operations.cs`.

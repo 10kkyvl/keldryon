@@ -99,7 +99,10 @@ async fn decoder() -> Result<()> {
         if let Some(raw) = command {
             peer.receive(&raw);
         }
-        peer.rx.try_recv().map_err(|_| "missing decoder event")
+        peer.rx
+            .try_recv()
+            .map(|item| item.message)
+            .ok_or("missing decoder event")
     })
     .await?;
     assert!(peers.iter().all(|peer| peer.rx.is_empty()));

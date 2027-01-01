@@ -1,0 +1,33 @@
+{
+  "tournament.create": {
+    "input": {"region": "string"},
+    "output": {"tournament_id": "number"}
+  },
+  "tournament.join": {
+    "input": {"tournament_id": "number"},
+    "output": {"tournament_id": "number"}
+  },
+  "tournament.start": {
+    "input": {"tournament_id": "number"},
+    "output": {"tournament_id": "number"}
+  },
+  "tournament.get": {
+    "input": {"tournament_id": "number"},
+    "output": {
+      "tournament_id": "number", "region": "string", "owner_id": "number",
+      "state": "string", "winner_id": "number?", "players": ["number"],
+      "slots": [{
+        "slot": "number", "first_id": "number?", "second_id": "number?",
+        "state": "string", "match_id": "number?", "expires_at": "number?", "winner_id": "number?"
+      }]
+    }
+  },
+  "tournament.play": {
+    "input": {"tournament_id": "number", "slot": "number"},
+    "output": {"match_id": "number"}
+  },
+  "tournament.result": {
+    "input": {"tournament_id": "number", "slot": "number", "match_id": "number"},
+    "output": {"winner_id": "number"}
+  }
+}

@@ -186,3 +186,43 @@ and receipt after restart. Run `python3 tools/alpha.py sdk` for the
 To check profile restart persistence, save a
 profile and its version, restart the game server on the same disposable
 database, sign in again and compare the complete `profile.get` response.
+
+## Export one player and preview cleanup
+
+The [owner tool](../tools/player_data.py) reads one synthetic account on a trusted local [Compose installation](operations.md) with schema 25. Use Python 3.11+ on Unix, the original Compose project settings and the same exported `APP_DB`. The default database is `keldryon`. Keep the database container running. Confirm the account ID with the owner before proceeding. This tool has database access and belongs outside the game client.
+
+From the project root set `player` to the numeric account ID and `private_dir` to an existing owner-only directory (0700) outside the checkout. Preview prints counts and decisions without changing the database.
+
+```sh
+python3 -B tools/player_data.py preview "$player"
+```
+
+Export creates a new private file (0600) and prints its SHA-256 digest. Choose a fresh path each time. Keep the digest separately in a trusted location. Verification works offline.
+
+```sh
+archive="$private_dir/player.jsonl"
+checksum="$(python3 -B tools/player_data.py export "$player" "$archive")" &&
+    python3 -B tools/player_data.py verify "$archive" "$checksum"
+```
+
+Expect `Player archive OK`. Compare a second export against the first digest on unchanged data. Each read uses a separate read-only snapshot. New activity between calls can change the digest. On failure check the selected project, account, schema, permissions and free space before trying a new filename.
+
+The file is unencrypted UTF-8 JSON Lines. A format and account header precedes typed rows and a final completion marker. Rows include saves (an empty name means profile), batch receipts, linked providers, social counts, notification state, memberships, the player's own messages, match outcomes, awards and items. The tool omits credential fields, hashes, moderation reports and other players' names, saves and messages. **Review the contents privately before sharing.** The player's own text and JSON can contain anything they entered. Follow the [privacy notice](../PRIVACY.md) and decide when to remove local exports.
+
+### Read the cleanup preview
+
+| Field | Proposed treatment |
+| --- | --- |
+| `remove` | Remove credentials, sessions, proofs, identity links, saves and receipts, the player's preferences, inbox, invitations, friendship pairs and memberships in groups they do not own. |
+| `retain` | Disable the account and replace its name. Keep its numeric ID for match history, team and tournament results, standings, ledger and item links. Others' notifications and preferences remain. Disabling a player can change live ranks. |
+| `owner_review` | Decide how to transfer leadership, handle parties, lobbies and queues, and retain or redact shared messages, related reports and administrative history. Reports have no reporter ID. These rows stay during the rehearsal. |
+| `monitoring`, `copies` | Project metrics and incident history remain. Review logs, old exports and backups separately. Restoring an old copy can bring back credentials and deleted records. |
+
+The owner decides retention periods. There is no command to apply cleanup to an installation. To rehearse with the [PostgreSQL 16 tools](../CONTRIBUTING.md) and no Docker, run
+
+```sh
+cargo build --locked
+python3 -B tools/player_data.py --test
+```
+
+Expect `Player data OK`. The [test](../tools/test_player_data.py) compares two exports, rejects a changed file and checks the source tables. Only a disposable clone receives two cleanup passes. A fresh server verifies the remaining player's balance, awards, match results, saves, messages and other friendship.

@@ -2,7 +2,7 @@
 
 For your own game, [install an SDK from GitHub](packages.md). To run the examples, use the checkout.
 
-Start with [installation and your first room](install.md). Try the [three-client demo](install.md#build-and-play). It runs on loopback and shuts down after checking message delivery and room isolation. All guides assume a trusted local development machine and synthetic data.
+Start with [installation and your first room](install.md). Try the [three-client demo](install.md#build-and-play). It runs on loopback and shuts down after checking message delivery and room isolation. Use synthetic data. Remote tests require an isolated network and explicitly authorized hosts.
 
 Use [the same save example](clients.md) in Lua, TypeScript, Go, Rust or Godot. Switch languages above the code on the website.
 
@@ -14,6 +14,8 @@ Use [the same save example](clients.md) in Lua, TypeScript, Go, Rust or Godot. S
 | Run a real-time match | [Two-player race without a database](arena.md) | [Assign a dedicated server and record the result](dispatch.md) |
 | Keep progress across restarts | [PostgreSQL setup and RPCs](api.md) | [Accounts, sign-in and sessions](auth.md), [profiles and saves](data.md) |
 | Let players find each other | [Matchmaking and turn-based play](game.md) | [Private lobbies](lobby.md), [parties](party.md), [rewards and standings](economy.md) |
+| Connect through a studio gateway | [HTTPS, WSS and routing in five SDKs](gateway.md) | [Test worker loss](failover.md) |
+| Play with teams | [Finish a two-on-two match](team-game.md) | [Compile your own rules in Rust](custom-rules.md) |
 
 ## Build a client
 

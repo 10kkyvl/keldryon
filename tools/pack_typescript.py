@@ -14,7 +14,16 @@ else:
     from privacy import ROOT, scan
 
 SDK = ROOT / "sdk"
-MODULES = ("index", "guest", "inbox", "operations", "rotation", "routing", "slots")
+MODULES = (
+    "index",
+    "arena",
+    "guest",
+    "inbox",
+    "operations",
+    "rotation",
+    "routing",
+    "slots",
+)
 
 
 def npm(cwd: Path, *args: str) -> None:
@@ -116,7 +125,7 @@ def build(out: Path, version: str) -> Path:
         return result
 
 
-def test(archive: Path) -> None:
+def test(archive: Path, edge=False) -> None:
     with tempfile.TemporaryDirectory(prefix="keldryon sdk ") as tmp:
         project = Path(tmp) / "consumer"
         project.mkdir()
@@ -131,6 +140,7 @@ def test(archive: Path) -> None:
         (project / "smoke.ts").write_text(
             """
 import { adminClient, playerClient, publicClient, RpcError, serverClient } from "@keldryon/sdk";
+import { openArena, openActiveArena } from "@keldryon/sdk/arena";
 import { GuestError, openGuest } from "@keldryon/sdk/guest";
 import { Inbox } from "@keldryon/sdk/inbox";
 import { operations, scopes } from "@keldryon/sdk/operations";
@@ -140,7 +150,7 @@ import { prepareSlot, loadSlot } from "@keldryon/sdk/slots";
 
 const client = publicClient(7350);
 const methods = [client.auth.register, playerClient, adminClient, serverClient, Inbox, resumeRotation,
-  rotateSecret, routedMove, prepareSlot, loadSlot];
+  rotateSecret, routedMove, prepareSlot, loadSlot, openArena, openActiveArena];
 if (methods.some(method => typeof method !== "function") ||
     !operations["auth.register"] || scopes["auth.register"] !== "public") {
   throw new Error("Broken SDK exports");
@@ -178,3 +188,42 @@ try {
             timeout=60,
         )
         subprocess.run(["node", "smoke.js"], cwd=project, check=True, timeout=15)
+        import alpha
+        import arena_clients
+
+        script = (
+            (SDK / "examples/resume.mts")
+            .read_text()
+            .replace('"../guest.ts"', '"@keldryon/sdk/guest"')
+        )
+        (project / "resume.mts").write_text(script)
+        with alpha.start({"KELDRYON_PORT": "0"}) as (port, _, _):
+            result = subprocess.run(
+                [shutil.which("node") or "node", "resume.mts"],
+                cwd=project,
+                env={"PORT": str(port)},
+                capture_output=True,
+                check=True,
+                timeout=25,
+            )
+            if result.stdout.splitlines() != [b"resume=ok"]:
+                raise SystemExit("Installed Node room recovery failed")
+
+        script = (
+            (SDK / "examples/arena.mts")
+            .read_text()
+            .replace('"../index.ts"', '"@keldryon/sdk"')
+            .replace('"../arena.ts"', '"@keldryon/sdk/arena"')
+        )
+        (project / "arena.mts").write_text(script)
+        arena_clients.installed({"ts": (project, ["node", "arena.mts"])})
+
+        if edge:
+            from edge import installed
+
+            script = (SDK / "examples/edge.mts").read_text()
+            for name in MODULES:
+                path = "@keldryon/sdk" + ("" if name == "index" else f"/{name}")
+                script = script.replace(f'"../{name}.ts"', f'"{path}"')
+            (project / "edge.mts").write_text(script)
+            installed({"ts": (project, ["node", "edge.mts"])})

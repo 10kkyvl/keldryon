@@ -1,5 +1,7 @@
 # Two local Godot players
 
+For a networked game, configure [HTTPS, WSS and trusted node addresses](gateway.md). Numeric port examples run on loopback.
+
 For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
 
 Use Godot 4.8 stable or 4.7.2 (standard edition), Python 3.11+ and the
@@ -75,3 +77,17 @@ Copy `sdk/guest.gd` into your Godot project and add an instance as a child node.
 Call `await guest.open(port)`, then `guest.create()` and `await guest.next()`. Check the local error first and inspect the returned event before reading a room code. Admission allows six seconds. Waiting for an event allows 65 seconds. Close the guest before reconnecting. A new connection starts outside any room.
 
 For persistent RPCs keep `client.gd`, `operations.gd` and `rotation.gd` together. Add the client to the scene tree before a call. Check `reply.has("data")` even after HTTP 200. For secret changes, create a rotation node with the same port. Its `rotate_secret` callback must save the record atomically and return true. If the saved record contains `next`, use `resume_rotation`. See [interrupted storage](auth.md).
+
+## Restore a native room connection
+
+Run `python3 -B tools/examples.py --resume godot --engine godot` after building the server. In [the example](../sdk/examples/resume.gd) both nodes call `await guest.open(port, true)` to select v2. After joining, send with `guest.say(guest.room, text, guest.next_sequence)` and await the echo with `await guest.next()`.
+
+After a transport error call `await guest.resume()` on the same node. For a controlled pause call `guest.disconnect_for_resume()` first. When `guest.gap` is true, fetch the full state from your game. A successful `left` frees the seat. `close()` also forgets the local proof. Native WebSocketPeer does not expose the HTTP status of a rejected upgrade to this client. Treat a failed handshake as a transport error and avoid retry loops beyond the [seat deadline](protocol.md).
+
+## Play an Arena match
+
+The [native example](../sdk/examples/arena.gd) uses Godot 4.8, Node 26 as the opponent and [PostgreSQL 16 tools](clients.md). From the repository root after `cargo build --locked`, run `python3 -B tools/arena_clients.py godot --engine godot`. Replace the last argument with the engine path as needed. Expect `godot + ts worker arena=ok`. The launcher swaps lanes, checks both API clocks and removes its temporary database.
+
+Add an instance of `arena.gd` beside the player node. After [dispatch](dispatch.md), use your `rpc_arena_ticket` response in `await arena.open(id, seat.data, ports)`. Map only trusted names to loopback ports. Read `await arena.next()`, call `arena.send(true)` and continue reading until `terminal`. Check `winner_id` and use `rpc_match_get` after settlement for the recorded winner.
+
+For [resumable play](arena.md), use `await arena.open_active(port, token, id)`. Once `state.ready`, call `arena.send(true, state.accepted[state.seat] + 1)`. Check `error` before using each reply. Calling `arena.close()` cancels a pending read with `cancelled`. A disconnect or refused upgrade gives `transport`. An expired ticket window gives `ticket_expired` at the RPC.

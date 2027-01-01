@@ -1,6 +1,6 @@
 # Local accounts and sessions
 
-Use JSON objects with `POST /v1/rpc/<operation>` and `Content-Type: application/json`. Registration, local login and external login are public. For other player operations send `Authorization: Bearer <token>` with the temporary token. Account IDs survive a restart with the same PostgreSQL database. Guest WebSocket tickets and IDs are independent. Only the trusted studio backend uses the owner key to issue proofs. The [operation schema](../api/auth.json) gives the exact fields.
+Use JSON objects with `POST /v1/rpc/<operation>` and `Content-Type: application/json`. Registration, local login and external login are public. For other player operations send `Authorization: Bearer <token>` with the temporary token. Account IDs survive a restart with the same PostgreSQL database. Guest WebSocket tickets and IDs are independent. The trusted studio backend uses an `identity` grant to issue proofs. The [operation schema](../api/auth.json) gives the exact fields.
 
 | Operation | Request and result |
 | --- | --- |
@@ -21,6 +21,24 @@ Each account has at most eight session rows. On login, expired sessions are disc
 Account and session IDs are separate positive integers up to 9007199254740991. Success returns HTTP 200. Invalid names, fields or out-of-range IDs return 400 `invalid_input`. Missing or invalid credentials, unknown login names, expired or revoked tokens and disabled accounts return 401 `unauthorized`. Unknown operations return 404 `not_found`. A taken name returns 409 `conflict`. Both login methods and registration share a process-wide limit of 120 attempts per 60-second window. Excess attempts return 429 `rate_limited`. Entropy or database failure can return 503 `unavailable`.
 
 Migration 0002 stores account names, IDs, creation times and disabled status. PostgreSQL holds only SHA-256 hashes of the credentials. Expired session hashes and metadata can remain until the next login, revocation, rotation or account removal. Account names and the current secret hash persist until account deletion or database removal, with the hash replaced on rotation. Backups can retain earlier data. Keep database access and backups private. Restoring an older database can restore prior credentials and revocations may be lost.
+
+## Sign back in during play
+
+An expired session, a revoked device and a disabled account all return 401 `unauthorized`. The game cannot tell them apart from this response. The five [SDK examples](clients.md) use the same sequence.
+
+1. On 401 stop writes and [notification waits](notifications.md). Close player sockets and discard that client's view. Ignore late replies from the old session, even if the same account returns. After `auth.logout` stay signed out.
+2. Wait for the player to choose sign-in. Only then obtain the secret from the game's credential store or request a fresh external proof. Create a new player client with the returned token. If sign-in fails, stay signed out.
+3. Compare the returned ID and `auth.me` with the previous account ID. For the same player, read the profile version, wallet, inbox and active match again. Recheck the [lobby seat](lobby.md) or [Arena state](arena.md) before reconnecting. A fresh login does not extend game deadlines.
+4. A previously authorized write may have committed. Check the saved version or [receipt](data.md) before deciding what to do. Never automatically repeat a save or winning move. For a different player start with a fresh view, without the previous account's cursor or pending commands.
+
+To try TypeScript, use Node 26 and the [PostgreSQL 16 tools](../CONTRIBUTING.md). From the checkout root run
+
+```sh
+cargo build --locked
+python3 -B tools/player_session.py ts
+```
+
+Expect `ts session=ok`. Replace `ts` with `go`, `rust`, `lua` or `godot`, or omit it to run all five. Use `--engine PATH` for Godot outside PATH. The [runner](../tools/player_session.py) creates and removes a temporary database. It supplies synthetic credentials through a private pipe and moves the session deadline during a save and a notification wait. It checks one saved version, one award and an empty inbox for the second player.
 
 ## Recoverable rotation
 
@@ -78,10 +96,15 @@ The `studio` provider trusts a separate local backend operated by the game owner
 That backend authenticates the player itself and derives a stable, opaque subject
 from its own records. Never accept a player-supplied subject. Use a case-sensitive
 identifier of 1–128 ASCII letters, digits or `_-.:`. Prefer random IDs over
-personal information. Use a dedicated server-side process with the owner credential.
-This credential has full administrative rights. Keep it off player devices.
-Support and operator tokens receive 403. The endpoint is unavailable without
-owner configuration. No external service is contacted.
+personal information.
+
+As owner, call `admin.grant` with `{"role":"identity"}` in this project. Give
+only the returned token to the sign-in service. It sends this bearer with
+`admin.identity_proof`. Keep the token off player devices. Anyone with it can
+issue sign-in proofs for linked subjects. [Rotate it separately](console.md#roles-and-tokens)
+from the dispatcher. Existing proofs keep their original deadline after revocation.
+Owner calls still work. Other roles receive 403. The server requires owner
+configuration. No external service is contacted.
 
 | Backend call to `admin.identity_proof` | Purpose |
 | --- | --- |
@@ -92,7 +115,7 @@ On success, the backend forwards only `provider`, `proof` and the Unix-second
 deadline `expires_at` to that authenticated player. The client sends only
 `provider` and `proof` to `auth.login_external`. For `auth.link` it also
 supplies its own local secret and bearer. Never send those credentials to
-the studio for proof issuance. The owner RPC returns 400 for an invalid
+the studio for proof issuance. The proof RPC returns 400 for an invalid
 purpose or field, 404 for an unknown or disabled target or a missing login
 link and 409 at 32 outstanding proofs for one account.
 
@@ -103,6 +126,21 @@ owner a different link. The unlogged proof table stores only subject and proof
 digests, account ID, optional link ID and issue and expiry times. Issuance
 prunes expired proofs for that account. The table's contents are excluded
 from project backups. Durable links survive restarts.
+
+### Check sign-in with local Keycloak
+
+The [OpenID Connect example](../examples/oidc/README.md) uses the studio proof flow above. The backend requests only `openid`, checks state, nonce, PKCE and the signed ID token, then maps the verified issuer and subject to a stable identifier. It keeps the provider credentials and `identity` token off player devices. Use a separate attempt per browser session. Discard it after a callback, cancellation or five minutes.
+
+Start with [Docker, PostgreSQL 16, Node.js 26 and Playwright](../CONTRIBUTING.md#exercise-keycloak-sign-in). From the checkout, with the browser environment configured, run
+
+```sh
+cargo build --locked
+python3 -B tools/oidc.py
+```
+
+This runs Keycloak 26.8.4 locally with two temporary users sharing the same name and email. Setup downloads locked packages from npm and may pull the official container image. The check exercises a provider refusal, consent cancellation, explicit linking, sign-in and replay. The second user cannot open the first user's profile. After stopping Keycloak, the check signs in locally, reads the same saved profile and waits 61 seconds for a proof to expire. Expect `Keycloak stopped, local login, saved profile and expired proof rejection OK`. The temporary realm, browser contexts and game database are discarded. The Docker image can remain cached.
+
+If the provider is unavailable, offer local sign-in. For a missing link, sign in locally and request linking to the intended account. Never reuse a callback or an expired proof. The local check requires no public identity account and covers only this provider configuration.
 
 ### Local test provider
 
@@ -129,3 +167,7 @@ After building, run `python3 -B tools/alpha.py auth` for the
 [account checks](../tools/scenarios/auth.py), including both providers and concurrent changes.
 Run `python3 -B tools/alpha.py sdk` for the [SDK recovery example](../sdk/rotation.mjs).
 It drops successful responses locally after a real RPC and uses an in-memory store to simulate interrupted writes.
+
+## Sign-in limits
+
+When `KELDRYON_RATE_LIMITS=1`, registration and sign-in share a source budget. Honor `Retry-After` on HTTP 429. Signing in again keeps the same account budget. See [request limits](api.md#request-limits).

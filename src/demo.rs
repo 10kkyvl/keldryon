@@ -160,6 +160,7 @@ async fn exercise<F: AsyncFnMut(SocketAddr) -> Result<Duration>>(
         },
         count,
         None,
+        None,
     );
     let play = async {
         let mut samples = Vec::new();
@@ -275,3 +276,6 @@ mod tests {
         assert_eq!(failure, Err("expected"));
     }
 }
+
+#[cfg(test)]
+mod resume;

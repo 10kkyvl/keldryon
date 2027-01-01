@@ -108,7 +108,7 @@ def guides(out: Path, tag: str) -> None:
         (out / f"docs-{locale}.md").write_text(doc)
 
 
-def build(out: Path, tag: str, engine: str) -> None:
+def build(out: Path, tag: str, engine: str, *, edge=False) -> None:
     if tag != project_tag():
         raise ValueError("Release tag must be " + project_tag())
     if out.exists() or out.is_symlink():
@@ -126,10 +126,10 @@ def build(out: Path, tag: str, engine: str) -> None:
         if sorted(f.name for f in stage.iterdir()) != sorted(names(tag)):
             raise ValueError("Unexpected SDK assets")
         expected = checksums(stage, tag)
-        pack_typescript.test(ts)
-        pack_lua.test(lua)
-        pack_godot.test(addon, engine)
-        pack_modules.test(stage, tag)
+        pack_typescript.test(ts, edge=edge)
+        pack_lua.test(lua, edge=edge)
+        pack_godot.test(addon, engine, edge=edge)
+        pack_modules.test(stage, tag, edge=edge)
         if checksums(stage, tag) != expected:
             raise ValueError("An installation modified a release file")
         (stage / CHECKSUMS).write_bytes(expected)
@@ -142,7 +142,12 @@ if __name__ == "__main__":
     cli.add_argument("--out", required=True, type=Path)
     cli.add_argument("--tag", default=project_tag())
     cli.add_argument("--engine", default="godot")
+    cli.add_argument(
+        "--edge",
+        action="store_true",
+        help="also run installed clients via a Docker TLS proxy",
+    )
     args = cli.parse_args()
     if not __debug__:
         sys.exit("Run without Python optimization")
-    build(args.out.resolve(), args.tag, args.engine)
+    build(args.out.resolve(), args.tag, args.engine, edge=args.edge)

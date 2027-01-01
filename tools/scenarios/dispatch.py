@@ -23,6 +23,40 @@ def check_dispatch(call, register, admin, sql, port):
     outsider = register()["token"]
     for n in (1, 3):
         match_cost.relay(port, n)
+    # Simulate the dispatcher forgetting the first reply. Only the same launch
+    # can recover the original tickets, and it cannot reopen a cancelled job.
+    job, players = start(call, register, "arena")
+    control = dict(job, server="local", action="inspect")
+    launch = dict(job, server="local", server_token="arena_" + secrets.token_hex(32))
+    assert call("admin.assignment", control, admin)["state"] == "available"
+    call("admin.assign", launch, outsider, status=401)
+    call("admin.assign", dict(launch, server_token="invalid"), admin, status=400)
+    first = call("admin.assign", launch, admin)
+    assert first["created"] and first["first_ticket"] != first["second_ticket"]
+    assert call("admin.assign", launch, admin) == dict(first, created=False)
+    call("admin.assign", dict(launch, server="other"), admin, status=409)
+    call(
+        "admin.assign",
+        dict(launch, server_token="arena_" + secrets.token_hex(32)),
+        admin,
+        status=409,
+    )
+    pending = call("admin.assignment", control, admin)
+    assert pending["state"] == "pending" and pending["expires_at"] is not None
+    call(
+        "admin.assignment",
+        dict(control, server="other", action="cancel"),
+        admin,
+        status=409,
+    )
+    for _ in range(2):
+        assert (
+            call("admin.assignment", dict(control, action="cancel"), admin)["state"]
+            == "cancelled"
+        )
+    call("server.started", job, launch["server_token"], status=409)
+    call("admin.assign", launch, admin, status=409)
+    assert call("match.get", job, players[0])["state"] == "expired"
     timings = []
     for pause in (0, 0.35):
         key, tokens = start(call, register, "arena")
@@ -105,7 +139,9 @@ def before_restart(game, sql, launch):
     admin = game["KELDRYON_ADMIN_TOKEN"]
     with launch(game) as (port, call, register):
         assert call("admin.nodes", {}, admin) == {"nodes": []}
-        receipt = check_dispatch(call, register, admin, sql, port)
+        grant = call("admin.grant", {"role": "dispatcher"}, admin)
+        receipt = check_dispatch(call, register, grant["token"], sql, port)
+        call("admin.revoke_staff", {"id": grant["id"]}, admin)
         old = start(call, register, "sparks")
         switch = dict(ruleset="sparks", action="activate", revision=2)
         call("admin.rule", switch, admin)
@@ -163,13 +199,16 @@ def studio_to_arena(game, launch):
     owner = game["KELDRYON_ADMIN_TOKEN"]
     with launch(game) as (_, call, register):
 
+        issuer = call("admin.grant", {"role": "identity"}, owner)["token"]
+        dispatcher = call("admin.grant", {"role": "dispatcher"}, owner)["token"]
+
         def linked():
             player = register()
             subject = secrets.token_hex(16)
 
             def proof(purpose, target):
                 data = dict(purpose=purpose, subject=subject, target_id=target)
-                offered = call("admin.identity_proof", data, owner)
+                offered = call("admin.identity_proof", data, issuer)
                 return {k: offered[k] for k in ("provider", "proof")}
 
             call(
@@ -185,7 +224,7 @@ def studio_to_arena(game, launch):
         key, players = start(call, linked, "arena")
         route = call("match.route", key, players[0])
         assert route["owner"] == route["node"]
-        data = call("admin.allocate", dict(key, server="local"), owner)
+        data = call("admin.allocate", dict(key, server="local"), dispatcher)
         result, _ = match_cost.run_worker(call, data, players, 0)
         assert call("server.result", result, data["server_token"])["recorded"]
         assert call("wallet.get", {}, players[0]) == {"coins": 10}

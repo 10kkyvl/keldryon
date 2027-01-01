@@ -11,3 +11,5 @@ Use a player token with the [party operations](../api/party.json). A player can 
 5. Use `party.leave` with the party ID. The departing leader may include a member's numeric `successor_id`. Omit the field to pass leadership to the oldest remaining member. An explicit null gives 400. A non-member successor gives 409 and leaves the original roster intact. A non-leader cannot appoint a successor. Disabling an account removes its seat. A new leader invalidates outstanding invitations.
 
 The [local test](../tools/scenarios/party.py) exercises competing admissions, stale revisions, leadership changes, a disabled leader and a separate chat group. Run `python3 tools/alpha.py party` after building with the [local prerequisites](../CONTRIBUTING.md).
+
+When both players have confirmed the current revision, the leader can call `team.join` for a [2v2 match](team-game.md). Each member must still accept the proposed match.

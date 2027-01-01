@@ -28,6 +28,12 @@ After losing a session, log in to the same account, call `lobby.current` and sen
 
 When the owner leaves or expires, the longest-standing remaining member takes ownership, even if temporarily absent. Outstanding invitations from the departing owner are cancelled. The final exit removes the lobby.
 
+## Exchange messages before a match
+
+After creating or joining, open the [private WebSocket](protocol.md#private-room-for-lobby-members) on the same server process as the other players. Use your access token and the lobby ID. Wait for `joined` and compare its `id` with the account from `auth.me`. Send a `say` command. Each connected member sees the message with the author's account ID. An invitation alone grants no access. This channel carries no guest traffic and grants no match or spectator rights.
+
+Keep calling `lobby.heartbeat` every ten seconds. Messages and WebSocket pings do not renew the reservation. After a disconnect, confirm the seat with `lobby.current` and reconnect with a valid session. A replacement socket takes over on that process with no history. Leaving and joining again creates a new seat, so the old socket loses access even if the account and lobby IDs stay the same. After a 401 sign in again. After a 403 check your membership before retrying.
+
 ## Starting a match
 
 The server checks presence again after any wait for matchmaking or account locks. If either heartbeat is already 30 seconds old when the ready check would be created, the start fails with HTTP 409 and no match is recorded. A player with a reserved seat can send a heartbeat and try again.

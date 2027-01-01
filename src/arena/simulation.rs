@@ -3,9 +3,9 @@ use serde::Deserialize;
 use std::time::Duration;
 use tokio::time::Instant;
 
-pub(super) const STEP: Duration = Duration::from_millis(50);
-pub(super) const MAX_TICKS: usize = 240;
-const CATCH_UP: u32 = 4;
+pub(crate) const STEP: Duration = Duration::from_millis(50);
+pub(crate) const MAX_TICKS: usize = 240;
+pub(crate) const CATCH_UP: u32 = 4;
 const FINISH: u8 = 10;
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -71,23 +71,23 @@ impl Schedule {
 }
 
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Race {
+pub(crate) struct Race {
     pub positions: [u8; 2],
     pub inputs: Vec<u8>,
 }
 
 impl Race {
-    pub(super) fn step(&mut self, mask: u8) {
+    pub(crate) fn step(&mut self, mask: u8) {
         self.inputs.push(mask);
         self.positions[0] += mask & 1;
         self.positions[1] += (mask >> 1) & 1;
     }
 
-    pub(super) fn finished(&self) -> bool {
+    pub(crate) fn finished(&self) -> bool {
         self.positions.contains(&FINISH)
     }
 
-    pub(super) fn winner(&self) -> Option<usize> {
+    pub(crate) fn winner(&self) -> Option<usize> {
         match self.positions {
             [FINISH, FINISH] => None,
             [FINISH, _] => Some(0),

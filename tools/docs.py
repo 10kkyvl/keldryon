@@ -103,7 +103,7 @@ def main():
         }
         require(required <= names, "Missing core skills")
     readme = (root / "README.md").read_text()
-    src = (root / "src/main.rs").read_text() + (root / "src/api/cluster.rs").read_text()
+    src = (root / "src/lib.rs").read_text() + (root / "src/api/cluster.rs").read_text()
 
     def keys(text):
         return set(re.findall(r"KELDRYON_[A-Z_]+", text))
@@ -114,7 +114,17 @@ def main():
     require("7350" in readme and '"7350"' in src, "Port default drift")
     protocol = (root / "docs/protocol.md").read_text()
     server = (root / "src/server.rs").read_text()
-    for endpoint in ("/healthz", "/readyz", "/console/", "/v1/guest", "/v1/ws"):
+    for endpoint in (
+        "/healthz",
+        "/readyz",
+        "/console/",
+        "/v1/guest",
+        "/v1/ws",
+        "/v2/ws",
+        "/lobby",
+        "/arena",
+        "/metrics",
+    ):
         require(endpoint in server and endpoint in readme + protocol, "Endpoint drift")
     migrations = sorted(p.name for p in (root / "migrations").glob("*.sql"))
     embedded = re.findall(
@@ -144,8 +154,15 @@ def main():
             if file.is_file() and file.suffix in {".rs", ".html", ".css", ".js", ".sql"}
         ),
     }
-    # The demo fixture driver is only compiled for cargo test.
-    allowed.discard("src/demo/fixtures.rs")
+    # Standalone test modules are only compiled for cargo test.
+    allowed.difference_update(
+        {
+            "src/demo/fixtures.rs",
+            "src/demo/resume.rs",
+            "src/rooms/limits.rs",
+            "src/rooms/restore_tests.rs",
+        }
+    )
     require(
         docker[0] == "**" and set(docker[1:]) == {"!" + x for x in allowed},
         "Review Docker build allowlist",

@@ -118,7 +118,7 @@
 <footer>
   <div class="wrap foot">
     <Brand {ru} />
-    <span>v{data.version} · {ru ? 'Локальная альфа' : 'Local alpha'}</span>
+    <span>v{data.version} · {ru ? 'Публичная альфа' : 'Public alpha'}</span>
     <a href={base + '/changes/'}>{ru ? 'Изменения' : 'Changelog'}</a>
     <a href={base + '/llms.txt'} data-sveltekit-reload>llms.txt</a>
     <a href={repo}>GitHub</a>

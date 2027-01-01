@@ -8,6 +8,14 @@ export const operations = {
     input: {"match_id": "number", "server": "string"},
     output: {"first_id": "number", "first_ticket": "string", "match_id": "number", "second_id": "number", "second_ticket": "string", "server_token": "string"},
   },
+  "admin.assign": {
+    input: {"match_id": "number", "server": "string", "server_token": "string"},
+    output: {"created": "boolean", "first_id": "number", "first_ticket": "string", "match_id": "number", "second_id": "number", "second_ticket": "string"},
+  },
+  "admin.assignment": {
+    input: {"action": "string", "match_id": "number", "server": "string"},
+    output: {"expires_at": "number?", "state": "string", "winner_id": "number?"},
+  },
   "admin.audit": {
     input: {},
     output: {"events": [{"account_id": "number", "action": "string", "created_at": "number", "id": "number", "revoked": "number"}]},
@@ -27,6 +35,10 @@ export const operations = {
   "admin.identity_proof": {
     input: {"purpose": "string", "subject": "string", "target_id": "number?"},
     output: {"expires_at": "number", "proof": "string", "provider": "string"},
+  },
+  "admin.incidents": {
+    input: {"action?": "string", "after?": "number", "from_ms?": "number", "operation_id?": "string", "to_ms?": "number"},
+    output: {"events": [{"action": "string", "created_at": "number", "id": "number", "operation_id": "string", "outcome": "string", "role": "string", "target_role": "string?"}], "next": "number?"},
   },
   "admin.limit": {
     input: {"cap_cents": "number", "enabled": "boolean", "revision": "number"},
@@ -408,6 +420,10 @@ export const operations = {
     input: {"max_win_gap?": "number", "region": "string", "ruleset?": "string", "turn_seconds": "number"},
     output: {"expires_at": "number?", "match_id": "number?", "queue_id": "number?", "region": "string?", "state": "string", "turn_seconds": "number?"},
   },
+  "season.top": {
+    input: {"after?": "number", "limit?": "number", "month?": "string"},
+    output: {"closed": "boolean", "ends_at": "string", "items": [{"account_id": "number", "rank": "number", "score": "number"}], "starts_at": "string"},
+  },
   "server.result": {
     input: {"match_id": "number", "simulation_ns": "number", "ticks": "number", "winner_id": "number"},
     output: {"recorded": "boolean"},
@@ -415,6 +431,70 @@ export const operations = {
   "server.started": {
     input: {"match_id": "number"},
     output: {"started": "boolean"},
+  },
+  "spectator.get": {
+    input: {"match_id": "number"},
+    output: {"remaining": "number", "state": "string", "version": "number"},
+  },
+  "spectator.invite": {
+    input: {"match_id": "number", "player_id": "number"},
+    output: {"expires_at": "number"},
+  },
+  "spectator.revoke": {
+    input: {"match_id": "number", "player_id": "number"},
+    output: {"revoked": "boolean"},
+  },
+  "team.cancel": {
+    input: {"queue_id": "number"},
+    output: {"cancelled": "boolean"},
+  },
+  "team.current": {
+    input: {},
+    output: {"expires_at": "number?", "match_id": "number?", "queue_id": "number?", "state": "string"},
+  },
+  "team.get": {
+    input: {"match_id": "number"},
+    output: {"board": "json", "expires_at": "number?", "match_id": "number", "region": "string", "revision": "number", "ruleset": "string", "seats": [{"account_id": "number", "ready": "boolean", "team": "number"}], "state": "string", "version": "number", "winner_team": "number?"},
+  },
+  "team.history": {
+    input: {"before?": "number", "limit?": "number"},
+    output: {"items": [{"match_id": "number", "revision": "number", "ruleset": "string", "team": "number", "winner_team": "number", "won": "boolean"}]},
+  },
+  "team.join": {
+    input: {"latency_ms?": "number", "party_id": "number", "region": "string", "revision": "number"},
+    output: {"expires_at": "number?", "match_id": "number?", "queue_id": "number?", "state": "string"},
+  },
+  "team.move": {
+    input: {"command": "json", "match_id": "number", "version": "number"},
+    output: {"board": "json", "expires_at": "number?", "match_id": "number", "region": "string", "revision": "number", "ruleset": "string", "seats": [{"account_id": "number", "ready": "boolean", "team": "number"}], "state": "string", "version": "number", "winner_team": "number?"},
+  },
+  "team.ready": {
+    input: {"accept": "boolean", "match_id": "number", "region?": "string"},
+    output: {"board": "json", "expires_at": "number?", "match_id": "number", "region": "string", "revision": "number", "ruleset": "string", "seats": [{"account_id": "number", "ready": "boolean", "team": "number"}], "state": "string", "version": "number", "winner_team": "number?"},
+  },
+  "tournament.create": {
+    input: {"region": "string"},
+    output: {"tournament_id": "number"},
+  },
+  "tournament.get": {
+    input: {"tournament_id": "number"},
+    output: {"owner_id": "number", "players": ["number"], "region": "string", "slots": [{"expires_at": "number?", "first_id": "number?", "match_id": "number?", "second_id": "number?", "slot": "number", "state": "string", "winner_id": "number?"}], "state": "string", "tournament_id": "number", "winner_id": "number?"},
+  },
+  "tournament.join": {
+    input: {"tournament_id": "number"},
+    output: {"tournament_id": "number"},
+  },
+  "tournament.play": {
+    input: {"slot": "number", "tournament_id": "number"},
+    output: {"match_id": "number"},
+  },
+  "tournament.result": {
+    input: {"match_id": "number", "slot": "number", "tournament_id": "number"},
+    output: {"winner_id": "number"},
+  },
+  "tournament.start": {
+    input: {"tournament_id": "number"},
+    output: {"tournament_id": "number"},
   },
   "wallet.get": {
     input: {},
@@ -428,11 +508,14 @@ export const operations = {
 export const scopes = {
   "admin.access": "admin",
   "admin.allocate": "admin",
+  "admin.assign": "admin",
+  "admin.assignment": "admin",
   "admin.audit": "admin",
   "admin.budget": "admin",
   "admin.drain": "admin",
   "admin.grant": "admin",
   "admin.identity_proof": "admin",
+  "admin.incidents": "admin",
   "admin.limit": "admin",
   "admin.me": "admin",
   "admin.nodes": "admin",
@@ -528,8 +611,25 @@ export const scopes = {
   "profile.put": "player",
   "queue.cancel": "player",
   "queue.join": "player",
+  "season.top": "player",
   "server.result": "server",
   "server.started": "server",
+  "spectator.get": "player",
+  "spectator.invite": "player",
+  "spectator.revoke": "player",
+  "team.cancel": "player",
+  "team.current": "player",
+  "team.get": "player",
+  "team.history": "player",
+  "team.join": "player",
+  "team.move": "player",
+  "team.ready": "player",
+  "tournament.create": "player",
+  "tournament.get": "player",
+  "tournament.join": "player",
+  "tournament.play": "player",
+  "tournament.result": "player",
+  "tournament.start": "player",
   "wallet.get": "player",
   "wallet.history": "player",
 } as const;

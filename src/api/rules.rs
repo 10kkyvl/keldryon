@@ -1,9 +1,9 @@
 //! Trusted, statically linked handlers for two-seat counter games.
 //! The host owns authentication, transactions, deadlines, versions and rewards.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[serde(try_from = "String", rename_all = "lowercase")]
 pub(super) enum Ruleset {
     #[default]
     Sparks,

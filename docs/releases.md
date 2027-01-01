@@ -88,3 +88,19 @@ Select a compatible database or restore the matching pre-upgrade snapshot before
 - The installer copies fixed files into a fresh private directory, checks the hash and signature, runs `demo`, starts the candidate on `127.0.0.1:0`, checks `/readyz` and requests clean shutdown. Child probes receive only the loopback host and port settings. No secret is required. The probe exercises the relay without PostgreSQL. Rollback repeats verification and probing from the retained local copy.
 - The installer rechecks the candidate, syncs its files and atomically replaces `current` with a relative symlink. Failures before that replacement leave the old pointer intact. After interruption or a final sync error, run status before retrying. A failed verification calls for inspection and recovery from independently authenticated media. Never run a suspect copy or manually redirect the pointer.
 - The executable has mode 0500. Metadata has mode 0400. Each successful switch keeps the binary, manifest, signature and a local `receipt` with Unix time in seconds, action, release number and prior directory name. Follow the chain from `current` to inspect committed changes. Interrupted operations can leave unreferenced directories. No automatic pruning occurs. Budget disk space for each switch, keep the current and previous copies available, and archive or remove old installations under operator control. Rotate a pin by initializing a fresh trusted installation and verifying the intended release again.
+
+## Inspect the candidate contents
+
+After building the [five local SDK packages](../CONTRIBUTING.md#release-sdks-on-github), keep the checkout unchanged. Use the same tools and a local Docker daemon. The Debian base must be present in the local image store. Replace the SDK directory with your staging directory.
+
+```sh
+docker pull debian:bookworm-slim
+docker build -t keldryon:inventory .
+python3 -B tools/components.py --sdk /tmp/sdk-assets --image keldryon:inventory --out /tmp/components.json --test
+```
+
+Choose a fresh report path. The JSON records file hashes for the server crate, five SDKs, guides and skills. It records the local image ID, its base and the flattened filesystem, including Debian package versions and notice paths. Temporary containers are created and removed without starting them. Build the image from this checkout immediately before inspecting it. The inventory cannot establish binary provenance.
+
+Compare `dependencies` between reports for both Cargo locks, the Go module and the optional Keycloak example’s npm lock, then compare `assets` and `server_archive`. Cargo metadata includes target-specific dependencies. These are resolved packages, not a list of linked symbols. Tool versions and Lua dependencies used by the local test appear separately under `environment`. The optional Unity source package is outside this release.
+
+The check rebuilds the SDK files and rejects changed inputs, missing license metadata or an unexpected file. The test adds a file and replaces its checksum list, then tries a mismatched version. Keep the report for the release owner to review notices and distribution rights. No permission to publish is inferred.

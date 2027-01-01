@@ -36,3 +36,11 @@ Choose SDK in the [RPC reference](https://10kkyvl.github.io/keldryon/api/profile
 | Timeout during a write | Read current state. A lost reply can follow a committed write. |
 
 Run `python3 -B tools/examples.py --replay ts` to verify that a repeated save gets the same receipt. Use `--rotation ts` to rehearse [recovery](auth.md) if saving credentials fails after confirmation. Replace `ts` with your SDK. Both scenarios use disposable data.
+
+## Return after a disconnect
+
+For [room v2](protocol.md), try `python3 -B tools/examples.py --resume ts` with the same server build. Replace `ts` with `lua`, `go`, `rust` or `godot`. Expect `resume=ok`. The clients check the sender, two missing events, a duplicate command, a history gap and a final leave. All five examples work without a database.
+
+## Continue after interruption
+
+Use `python3 -B tools/player_session.py ts` for confirmed sign-in after expiry, or `python3 -B tools/arena_clients.py go` for a [race between SDKs](arena.md). Substitute `lua`, `go`, `rust`, `ts` or `godot`. Both need PostgreSQL 16. The launchers accept `--engine PATH` and run all five clients when no language is selected.

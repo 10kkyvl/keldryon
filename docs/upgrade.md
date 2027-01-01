@@ -55,13 +55,13 @@ the complete ordered migration journal for each version.
    A separate failure test inserts an unknown journal version into a third
    disposable copy. Migration fails and leaves neither the new journal
    entries nor any new tables on that copy.
-4. The clean second copy migrates through version 18. The drill checks
+4. The clean second copy migrates through version 20. The drill checks
    account identities, versions, private access, the first reward and the
    pending turn. It calls the `match.route` RPC, updates the private
    object and completes the match for a second reward. The first-win item
    is backfilled once and stays unique across both wins.
 5. The game stops. The installer selects the original version again and the drill revokes
-   control access. The old binary refuses the version 18 database, then
+   control access. The old binary refuses the version 20 database, then
    runs directly on the fallback. It sees the old object, pending turn and
    one reward. The upgraded database still has both rewards.
 
@@ -94,3 +94,48 @@ allowing players to reconnect. See [recovery limits](recovery.md#recovery-limits
 [Migration 0018](../migrations/0018_dispatch.sql) records revision 1 for existing counter games. On first upgrade legacy matches without a selection keep Sparks. Every subsequent match pins its rule and revision in the creation transaction. The startup check refuses an unavailable active revision or a missing live pin.
 
 An owner can call `admin.rule` with `{"ruleset":"sparks","revision":2,"action":"activate"}` to select a second compiled version. Revision 2 limits takes to one or two and keeps the repetition rule. Revision 1 permits three. Stride and Arena support revision 1 only. To roll back future games activate revision 1. A game already assigned revision 2 continues with it. Use `inspect` to read the active revision and whether the requested revision has live matches. Use `check_removal` before removing compiled code. A default or live revision gives 409. The check makes no source changes. Prevent concurrent policy changes during a rollout, preserve the historical rows and verify all workers support the selected versions. Players read their own pin with `match.revision`.
+
+## Move from schema 18 to 20
+
+[Migration 0019](../migrations/0019_match_recovery.sql) starts each existing, fully accepted Sparks or Stride game at its committed state. Earlier moves cannot be replayed individually. Save the old database and matching executable before migrating a restored copy. Verify that an in-progress game still has its two players, turn, revision and deadline. Check history after retiring a rule implementation. Archived counters remain readable, including expired games with a short command tail. A retired handler cannot run another turn.
+
+[Migration 0020](../migrations/0020_admission.sql) adds temporary request counters. Deploy the new binary and schema together. [Extra rate limits](api.md#request-limits) default to off. For rollback stop writes, preserve newer data separately and restore the old database and executable together. Dropping individual recovery tables loses the replay chain.
+
+## Upgrade from schema 20 to 22
+
+Keep the source backup and matching binary. [0021](../migrations/0021_assignment.sql) adds assignment replay and cancellation fields. Existing assignments remain one-shot. [0022](../migrations/0022_arena_resume.sql) stores bounded snapshots of API-hosted races. Drain workers before migrating a separate copy. Enable resumable Arena only on compatible nodes. After restore verify the last winner and the wallet, obtain a new session and check your trusted routing map. Roll back with the previous copy and binary after stopping writes and preserving later changes separately.
+
+## Upgrade from schema 22 to 23
+
+[0023](../migrations/0023_team_game.sql) adds team matchmaking, seats and boards. The ledger now distinguishes players in the same match. Drain workers and back up the old database. Migrate a restored copy with the matching binary and verify a duel and a [team match](team-game.md). Use identical Rust rules and revisions on all eligible workers. Keep the old executable and database together for rollback. Reverting to an earlier snapshot drops later writes. Party and queue membership is temporary.
+
+## Update one worker on an unchanged schema
+
+Run the [local rehearsal](../tools/node_upgrade.py) from the project root with the PostgreSQL 16 and signing tools above. It uses two local worker processes and a disposable database. It signs the current build under two labels. Use the separate cross-version drill above to check different binaries.
+
+```sh
+cargo build --locked
+python3 -B tools/node_upgrade.py
+```
+
+Expect `Two-worker healthy OK`, `Two-worker interrupted OK` and `Two-worker rollback OK`. The following steps keep the peer serving players.
+
+1. Verify the active signed selection, candidate version, digest and ordered migration journal. **Stop before any migration write if the schema changes.** Have the owner decide whether to stop all writers, migrate a restored copy and reconcile subsequent writes. This rehearsal refuses schema changes.
+2. Read the target generation with `admin.nodes`. [Drain the worker](cluster.md) with positive seconds. Wait for `active` to reach zero, even after the deadline. Stop that worker, [verify a fresh backup](recovery.md) and [install the signed release](byos.md). If interrupted, check the receipt and selected manifest. Skip installation when both already match.
+3. Start the selected worker with the same logical name. Keep it drained until `/readyz`, a completed match and a profile written since the backup all agree. Read the fresh generation and call `admin.drain` with zero seconds for that generation. Confirm the next match's owner through `match.route`.
+4. On failure keep the worker out of service. Repair startup or switch back to the signed previous build and repeat all checks. Both builds use the same writable database. Restoring the older snapshot here would discard peer writes.
+
+The drill tries an incompatible journal, wrong release, stale generations, a damaged signature, an occupied port and a stale control read. It injects an interruption after a real switch, checks for a single installation and verifies the peer still gets new matches during drain.
+
+## Rehearse schema 18 to 25 with previous clients
+
+Back up before [migration 24](../migrations/0024_competition.sql) for monthly standings, brackets and spectators and [migration 25](../migrations/0025_incidents.sql) for service roles and incident history. Historical finishes use the earliest recorded match award. No historical incident rows are fabricated. Restore the old executable and pre-migration database together for rollback. Isolate later writes for reconciliation.
+
+Use a full, trusted Git checkout containing commit `8acfe5ec51d78aba2a6c333a782016e9f169abe8`. Install the five [SDK test toolchains](../CONTRIBUTING.md) and PostgreSQL 16. Supply the path to Godot 4.8 and a new report file.
+
+```sh
+cargo build --locked
+python3 -B tools/upgrade.py --candidate --engine godot --report /tmp/upgrade.json
+```
+
+The previous source and current preview both identify as 0.4.0. Two separate signed installations keep that label. The check compares binary hashes and exact migration journals, injects a failed migration, reads old data and checks five profile writes from the older SDKs. Only the upgraded database should contain those writes. An absent build or identical binaries cannot pass. The local report identifies the source archive, both binaries, schemas and rollback boundary. A live download from a published release remains a separate check.

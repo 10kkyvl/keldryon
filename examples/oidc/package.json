@@ -1,0 +1,7 @@
+{
+  "name": "keldryon-oidc-example",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "dependencies": { "openid-client": "6.9.1" }
+}

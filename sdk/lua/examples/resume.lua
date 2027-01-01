@@ -1,0 +1,68 @@
+local k = require("keldryon")
+local port = assert(tonumber(os.getenv("PORT")))
+local host <close> = assert(k.open_recoverable_guest(port))
+local first <close> = assert(k.open_recoverable_guest(port))
+assert(host:send({ op = "create" }))
+local joined = assert(host:next())
+assert(joined.event == "joined" and not joined.resume)
+local room = joined.room
+assert(first:send({ op = "join", room = room }))
+assert(assert(first:next()).event == "joined")
+assert(first:close())
+
+local function publish(seq)
+    assert(host:send({ op = "say", room = room, text = "step " .. seq, seq = seq }))
+    local echo = assert(host:next())
+    assert(echo.event == "message" and echo.seq == seq)
+end
+
+publish(1)
+publish(2)
+local peer <close> = assert(first:resume())
+assert(peer.id == first.id and not peer.gap)
+for seq = 1, 2 do
+    local msg = assert(peer:next())
+    assert(msg.event == "message" and msg.seq == seq and msg.cursor == seq)
+end
+
+local command = { op = "say", room = room, text = "ready", seq = peer.next_sequence }
+assert(peer:send(command))
+assert(assert(host:next()).event == "message")
+-- The sender missed its echo after the host received the command.
+assert(peer:close())
+local retry <close> = assert(peer:resume())
+assert(retry.next_sequence == 2)
+local replay = assert(retry:next())
+assert(replay.event == "message" and replay.from == first.id and replay.cursor == 3)
+assert(retry:send(command))
+local rejected = assert(retry:next())
+assert(rejected.event == "error" and rejected.code == "invalid_sequence")
+assert(retry:close())
+
+for seq = 3, 11 do publish(seq) end
+local fresh <close> = assert(retry:resume())
+assert(fresh.gap and fresh.cursor == 12 and fresh.next_sequence == 2)
+-- The host supplies current state after a gap. A game needs its own snapshot.
+publish(12)
+local state = assert(fresh:next())
+assert(state.event == "message" and state.text == "step 12" and state.cursor == 13)
+assert(fresh:send({ op = "leave" }))
+assert(assert(fresh:next()).event == "left")
+assert(not fresh.gap)
+assert(fresh:send({ op = "create" }))
+assert(assert(fresh:next()).event == "joined")
+assert(not fresh.gap and fresh.cursor == 0 and fresh.next_sequence == 1)
+assert(fresh:send({ op = "leave" }))
+assert(assert(fresh:next()).event == "left")
+assert(fresh:close())
+local lost, err = fresh:resume()
+assert(not lost and err.code == "invalid_resume")
+local other <close> = assert(k.open_recoverable_guest(port))
+assert(other.id ~= first.id)
+assert(other:send({ op = "join", room = room }))
+assert(assert(other:next()).event == "joined" and other.cursor == 13 and other.next_sequence == 1)
+assert(other:send({ op = "leave" }))
+assert(assert(other:next()).event == "left")
+assert(host:send({ op = "leave" }))
+assert(assert(host:next()).event == "left")
+print("resume=ok")

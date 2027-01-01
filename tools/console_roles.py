@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import alpha
+import backup
 import postgres
 
 
@@ -26,6 +27,18 @@ def suite(folder, root, env):
         timeout=20,
     )
     with alpha.start(server) as (port, call, register):
+        _, sql = backup.local_clients(folder, root, env)
+        target = register()["id"]
+        for i in range(26):
+            call("admin.access", {"id": target, "disabled": i % 2 == 0}, owner)
+        expected = json.loads(
+            sql(
+                "postgres",
+                "SELECT json_agg(i ORDER BY id DESC) FROM keldryon.incidents i WHERE action='admin.access'",
+                "bootstrap",
+            )
+        )
+        assert len(expected) == 52
         a, b = register(), register()
         actor, reader = a["token"], b["token"]
         call("friend.request", {"player_id": b["id"]}, actor)
@@ -37,7 +50,9 @@ def suite(folder, root, env):
         call("chat.report", {**group, "message_id": message["id"]}, reader)
         subprocess.run(
             ["node", "tools/scenarios/console_roles.cjs", str(port)],
-            input=json.dumps({"key": owner, "player": a["name"]}).encode(),
+            input=json.dumps(
+                {"key": owner, "player": a["name"], "expected": expected}
+            ).encode(),
             cwd=alpha.ROOT,
             check=True,
             timeout=50,
@@ -46,7 +61,9 @@ def suite(folder, root, env):
         assert call("chat.list", group, reader)["messages"] == []
         assert call("admin.staff", {}, owner)["staff"] == []
         assert call("admin.budget", {}, owner)["cap_cents"] == 1000
-        print("Console roles, revocation, report removal and budget OK")
+        print(
+            "Console roles, revocation, report removal, budget and incident downloads OK"
+        )
 
 
 if __name__ == "__main__":
