@@ -75,6 +75,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = release ]; then args=(--tag "$RELEASE_TAG"); fi
           python3 -B tools/sdk_release.py --out "$RUNNER_TEMP/sdk-assets" \
             --engine "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" --edge "${args[@]}"
+          # The inventory exports the base separately, outside BuildKit's cache.
+          docker pull debian:bookworm-slim
           docker build --pull -t keldryon:inventory .
           python3 -B tools/components.py --image keldryon:inventory \
             --sdk "$RUNNER_TEMP/sdk-assets" --out "$RUNNER_TEMP/components.json" --test

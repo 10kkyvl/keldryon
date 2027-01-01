@@ -407,6 +407,12 @@ if __name__ == "__main__":
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
+    except subprocess.CalledProcessError as exc:
+        # Tool diagnostics may contain account names, local paths or private URLs.
+        step = " ".join(exc.cmd[:2]) if exc.cmd[0] == "docker" else exc.cmd[0]
+        raise SystemExit(
+            f"Inventory command failed ({step}, exit {exc.returncode})"
+        ) from None
     except (OSError, subprocess.SubprocessError):
         raise SystemExit(
             "Check local build tools, image and fresh output path"
