@@ -145,6 +145,8 @@ def main():
             )
     docker = (root / ".dockerignore").read_text().splitlines()
     allowed = {
+        "LICENSE",
+        "THIRD_PARTY_LICENSES.txt",
         "Cargo.toml",
         "Cargo.lock",
         *(

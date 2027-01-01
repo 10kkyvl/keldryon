@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Added server dependency notices to the crate and Docker build, including the Rust library notices in the image. The documentation site now includes the Vite and Rolldown notices.
+- Added [source comparison and license checks](docs/releases.md) before SDK publication. Previously published tags and downloads stay unchanged.
+
 ## 0.4.0 · Public alpha
 
 - [Link a local Keycloak account](docs/auth.md) through a studio backend. The optional Node.js example uses the existing sign-in API. Local login remains available if Keycloak goes offline.

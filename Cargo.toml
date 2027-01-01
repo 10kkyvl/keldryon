@@ -7,6 +7,7 @@ description = "Local game backend with guest rooms and optional persistent match
 repository = "https://github.com/10kkyvl/keldryon"
 publish = false
 include = [
+    "/THIRD_PARTY_LICENSES.txt", "/tools/upstreams.txt",
     "/Cargo.toml", "/Cargo.lock", "/LICENSE", "skills/*/SKILL.md", "skills/*/SKILL.ru.md", "src/**/*.rs", "fixtures/v1/*.json", "migrations/*.sql",
     "tools/*.py", "tools/scenarios/*.py", "tools/scenarios/*.cjs", "/README.md", "docs/*.md", "docs/ru/*.md", "/CONTRIBUTING.md", "/CHANGELOG.md",
     "api/*.json", "console/*.html", "console/*.css", "console/*.js", "sdk/*.ts", "sdk/*.md", "sdk/*.json", "sdk/*.mjs", "sdk/*.py",

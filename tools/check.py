@@ -16,6 +16,8 @@ def run(*args):
 if not __debug__:
     sys.exit("Run without Python optimization")
 run("python3", "tools/privacy.py", "--test")
+run("python3", "-B", "tools/test_provenance.py")
+run("python3", "-B", "tools/provenance.py")
 run("python3", "tools/docs.py")
 run("python3", "-B", "tools/compat.py", "--test")
 run("python3", "sdk/generate.py", "--check")

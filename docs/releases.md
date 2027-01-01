@@ -91,7 +91,7 @@ Select a compatible database or restore the matching pre-upgrade snapshot before
 
 ## Inspect the candidate contents
 
-After building the [five local SDK packages](../CONTRIBUTING.md#release-sdks-on-github), keep the checkout unchanged. Use the same tools and a local Docker daemon. The Debian base must be present in the local image store. Replace the SDK directory with your staging directory.
+After building the [five local SDK packages](../CONTRIBUTING.md#release-sdks-on-github), keep the checkout unchanged. Use the same tools, the Ubuntu 24.04 Lua packages used in CI and a local Docker daemon. The Debian base must be present in the local image store. Replace the SDK directory with your staging directory.
 
 ```sh
 docker pull debian:bookworm-slim
@@ -101,6 +101,19 @@ python3 -B tools/components.py --sdk /tmp/sdk-assets --image keldryon:inventory 
 
 Choose a fresh report path. The JSON records file hashes for the server crate, five SDKs, guides and skills. It records the local image ID, its base and the flattened filesystem, including Debian package versions and notice paths. Temporary containers are created and removed without starting them. Build the image from this checkout immediately before inspecting it. The inventory cannot establish binary provenance.
 
-Compare `dependencies` between reports for both Cargo locks, the Go module and the optional Keycloak example’s npm lock, then compare `assets` and `server_archive`. Cargo metadata includes target-specific dependencies. These are resolved packages, not a list of linked symbols. Tool versions and Lua dependencies used by the local test appear separately under `environment`. The optional Unity source package is outside this release.
+Compare `dependencies` between reports for the server, Rust SDK and Rust HTTP example Cargo locks, the Go module and the optional Keycloak example’s npm lock, then compare `assets` and `server_archive`. Cargo metadata includes target-specific dependencies. These are resolved packages, not a list of linked symbols. Tool versions and Lua dependencies used by the local test appear separately under `environment`. The optional Unity source package is outside this release.
 
 The check rebuilds the SDK files and rejects changed inputs, missing license metadata or an unexpected file. The test adds a file and replaces its checksum list, then tries a mismatched version. Keep the report for the release owner to review notices and distribution rights. No permission to publish is inferred.
+
+## Check rights before distributing a build
+
+The following checks are available in `main` after the 0.4.0 tag. Start in a full checkout with Python 3.11+, Cargo and curl. Use a new file for each report.
+
+```sh
+python3 -B tools/components.py --licenses-only --test
+python3 -B tools/provenance.py --compare --report /tmp/provenance.json
+```
+
+The first command checks reviewed inputs and compares the server notices against the locked Cargo archives. It can run without Docker. The second downloads pinned public source archives and compares them locally. Inspect the file hashes and reference revisions in the report. A match of 40 consecutive normalized words triggers review, apart from specific generated dependency metadata. A missing reference or changed digest stops the comparison. Review flagged passages and their original terms before publishing. Short, edited or unindexed material can escape detection.
+
+For a standalone server, supply `LICENSE`, `THIRD_PARTY_LICENSES.txt` and the Rust library notices for the toolchain that built it. Keep these alongside the distribution, outside the installer's fixed three-file bundle. The Docker image stores them under `/usr/local/share/keldryon/`. An image built from the 0.4.0 tag predates this change. Rebuild from the corrected checkout before distributing an image.

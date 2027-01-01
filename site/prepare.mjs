@@ -1,14 +1,14 @@
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { guides, skills, methods, version, link, releaseText } from './src/lib/server/content.js';
 import { origin, base, repo, root } from './src/lib/paths.js';
+import { notices } from './notices.mjs';
 import { landscape } from './valley.mjs';
 
 execFileSync('python3', ['-B', '../sdk/generate.py', '--check'], { stdio: 'inherit' });
 const out = 'generated';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-const read = (f) => readFileSync(f, 'utf8');
 const write = (file, body) => writeFileSync(out + '/' + file, body);
 copyFileSync('static/mark.svg', out + '/mark.svg');
 write('valley.png', landscape());
@@ -18,35 +18,7 @@ copyFileSync(
   `node_modules/@fontsource-variable/${face}/files/${face}-latin-wght-normal.woff2`,
   out + '/display.woff2'
 );
-const bundles = [
-  'shiki',
-  'svelte',
-  '@sveltejs/kit',
-  '@lucide/svelte',
-  '@fontsource-variable/manrope',
-  '@fontsource-variable/space-grotesk',
-  'devalue',
-  'esm-env'
-];
-write(
-  'notices.txt',
-  read('../LICENSE') +
-    bundles
-      .map((id) => {
-        const dir = 'node_modules/' + id;
-        const pkg = JSON.parse(read(dir + '/package.json'));
-        const license = ['LICENSE', 'LICENSE.md', 'LICENSE.txt'].find((f) => {
-          try {
-            return read(dir + '/' + f);
-          } catch {
-            return false;
-          }
-        });
-        if (!license) throw Error('Check license for ' + id);
-        return `\n\n${id} ${pkg.version}\n${read(dir + '/' + license)}`;
-      })
-      .join('')
-);
+write('notices.txt', notices());
 
 const pages = [];
 for (const ru of [false, true]) {

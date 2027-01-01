@@ -134,6 +134,8 @@ See the [wire contract](docs/protocol.md), [architecture and limits](docs/archit
 
 Keldryon, its SDKs and examples are available under the [Apache License 2.0](LICENSE). Third-party dependencies, fonts and icons retain their own licenses.
 
+See the [server dependency notices](THIRD_PARTY_LICENSES.txt) and [website credits](https://10kkyvl.github.io/keldryon/notices.txt). Before redistributing a build, [check its contents and notices](docs/releases.md).
+
 ## Verify
 
 With Python 3.11+, Git, curl, rustfmt and Clippy on Linux or macOS run

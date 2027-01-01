@@ -1,0 +1,63 @@
+{
+  "svelte": {
+    "license": "MIT",
+    "files": {
+      "LICENSE.md": "ed402323cd03e1bd096ad620548e05437207069df96272e2d9a98276aa443533"
+    }
+  },
+  "@sveltejs/kit": {
+    "license": "MIT",
+    "files": {
+      "LICENSE": "ac6ecdc526c9e6aec1db76f0e8dfe344d792380e974686476e7c512152ae2636"
+    }
+  },
+  "@lucide/svelte": {
+    "license": "ISC",
+    "files": {
+      "LICENSE": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+    }
+  },
+  "vite": {
+    "license": "MIT",
+    "files": {
+      "LICENSE.md": "32176de26c02f99a2f1b3e0a7f4c2bdc48b267ca54d08c3c4f95ab8a1376d56d"
+    }
+  },
+  "rolldown": {
+    "license": "MIT",
+    "files": {
+      "LICENSE": "23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734",
+      "THIRD-PARTY-LICENSE": "06ca95d152cebd84d9b67ca6db331a35918fc6a4958f7fb4c6f235a86f74f8e0"
+    }
+  },
+  "shiki": {
+    "license": "MIT",
+    "files": {
+      "LICENSE": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee"
+    }
+  },
+  "devalue": {
+    "license": "MIT",
+    "files": {
+      "LICENSE": "e399db7e952e45cae84f1b53d72ba8dbad2daaa7ab8cd1f0ab72fea5ab73b225"
+    }
+  },
+  "esm-env": {
+    "license": "MIT",
+    "files": {
+      "LICENSE": "6df5276ee7531fcc5446f19082c12e77bb6c5f081fd2b6d6cf88180a5ee36acd"
+    }
+  },
+  "@fontsource-variable/manrope": {
+    "license": "OFL-1.1",
+    "files": {
+      "LICENSE": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b"
+    }
+  },
+  "@fontsource-variable/space-grotesk": {
+    "license": "OFL-1.1",
+    "files": {
+      "LICENSE": "c6dec685825f73b18c20926fddc65e8315642e12986f15db0699170940a09efc"
+    }
+  }
+}

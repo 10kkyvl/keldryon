@@ -15,6 +15,7 @@ import tomllib
 from zipfile import ZipFile
 
 import backup
+import component_licenses as licenses
 import pack_godot
 import pack_lua
 import pack_modules
@@ -38,12 +39,13 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def rust(path):
+def rust(path, scope, write=False):
     lock = (path / "Cargo.lock").read_bytes()
     packages = tomllib.loads(lock.decode())["package"]
     metadata = json.loads(
         run("cargo", "metadata", "--locked", "--format-version", "1", cwd=path)
     )
+    crates = []
     ids = {(x["name"], x["version"], x.get("source")): x for x in packages}
     result = []
     for crate in metadata["packages"]:
@@ -54,6 +56,20 @@ def rust(path):
             crate["license"] and (not key[2] or entry.get("checksum")),
             "Review missing license or checksum",
         )
+        if key[2] is None:
+            require(
+                Path(crate["manifest_path"]) == path / "Cargo.toml"
+                and crate["license"] == "Apache-2.0",
+                "Unexpected local crate or license",
+            )
+        else:
+            require(
+                key[2] == "registry+https://github.com/rust-lang/crates.io-index",
+                "Review Cargo registry",
+            )
+            crates.append(
+                (*key[:2], crate["license"], entry["checksum"], crate["manifest_path"])
+            )
         result.append(
             {
                 "name": key[0],
@@ -63,6 +79,16 @@ def rust(path):
             }
         )
     require(not ids and len(packages) == len(result), "Incomplete Cargo metadata")
+    licenses.cargo(scope, result)
+    if path == ROOT:
+        data = licenses.server_notices(crates)
+        target = path / licenses.NOTICES
+        require(not target.is_symlink(), "Unsafe notice file")
+        if write:
+            target.write_bytes(data)
+        else:
+            require(target.is_file(), "Missing " + licenses.NOTICES)
+            licenses.verify_notices(data, target.read_bytes())
     return {"lock_sha256": sha(lock), "resolved_packages": result}
 
 
@@ -103,6 +129,7 @@ def go():
             }
         )
     require(result, "Missing Go dependencies")
+    licenses.reviewed("Go SDK", result)
     return result
 
 
@@ -173,7 +200,9 @@ def sdk_files(out, tag):
                 file.read_bytes() == (out / file.name).read_bytes(),
                 "Release file differs from this checkout",
             )
-    return {name: inventory(out / name) for name in names}
+    assets = {name: inventory(out / name) for name in names}
+    licenses.assets(out, assets, tag)
+    return assets
 
 
 def server_archive(tag):
@@ -196,6 +225,7 @@ def server_archive(tag):
         set(files) - {".cargo_vcs_info.json", "Cargo.toml.orig"} == expected,
         "Server archive drift",
     )
+    require({"LICENSE", licenses.NOTICES} <= files.keys(), "Server notices missing")
     for name in expected:
         key = name + ".orig" if name == "Cargo.toml" else name
         require(
@@ -261,17 +291,17 @@ def container(image):
         run("docker", "image", "inspect", "debian:bookworm-slim", image)
     )
     require(
-        built["RootFS"]["Layers"][:-1] == base["RootFS"]["Layers"]
+        built["RootFS"]["Layers"][:-3] == base["RootFS"]["Layers"]
         and built["Config"]["User"] == "65532:65532"
         and built["Config"]["Entrypoint"] == ["keldryon"],
         "Unexpected image base or launcher",
     )
     original, packages = filesystem(base["Id"])
     files, installed = filesystem(built["Id"])
-    executable = "usr/local/bin/keldryon"
+    extra = licenses.image_notices(files)
     require(
         installed == packages
-        and files.keys() - original.keys() == {executable}
+        and files.keys() - original.keys() == extra
         and all(files.get(k) == v for k, v in original.items()),
         "Container filesystem drift",
     )
@@ -288,6 +318,7 @@ def container(image):
         legal = directory + "/copyright"
         require(legal in files, "Missing Debian copyright information")
         pkg["notice"] = legal
+    licenses.debian(packages, files)
     return {"id": built["Id"], "base": base["Id"], "packages": packages, "files": files}
 
 
@@ -300,24 +331,16 @@ def lua():
         ("luasec", "lua-sec"),
     ):
         notice = Path("/usr/share/doc") / deb / "copyright"
-        if notice.is_file():
-            version = run("dpkg-query", "-W", "-f=${Version}", deb).decode()
-            info = {
-                "package": deb,
-                "version": version,
-                "license_sha256": sha(notice.read_bytes()),
-            }
-        else:
-            meta = run("luarocks", "show", name).decode()
-            version = re.search(r"^\S+ (\d[.\d-]+) -", meta, re.M)
-            license_id = re.search(r"^License:\s+([^\n]+)", meta, re.M)
-            require(version and license_id, "Missing Lua dependency version or license")
-            info = {
-                "package": name,
-                "version": version[1],
-                "license": license_id[1].strip(),
-            }
-        dependencies[name] = info
+        require(
+            notice.is_file(),
+            "Use the Ubuntu 24.04 Lua test packages or --licenses-only",
+        )
+        dependencies[name] = {
+            "package": deb,
+            "version": run("dpkg-query", "-W", "-f=${Version}", deb).decode(),
+            "license_sha256": sha(notice.read_bytes()),
+        }
+    licenses.reviewed("Lua test packages", dependencies)
     return dependencies
 
 
@@ -348,8 +371,20 @@ def oidc_example():
     return {"lock_sha256": sha(lock), "resolved_packages": resolved}
 
 
+def check_licenses(write=False):
+    oidc = oidc_example()
+    licenses.declarations(oidc)
+    return {
+        "rust_sdk": rust(ROOT / "sdk/rust", "Rust SDK"),
+        "http_example": rust(ROOT / "examples/http/rust", "HTTP example"),
+        "server": rust(ROOT, "server", write),
+        "oidc_example": oidc,
+    }
+
+
 def build(sdk, image):
     tag = sdk_release.project_tag()
+    dependencies = check_licenses()
     return {
         "format": 1,
         "version": tag,
@@ -358,10 +393,8 @@ def build(sdk, image):
         "assets": sdk_files(sdk, tag),
         "container": container(image),
         "dependencies": {
-            "server": rust(ROOT),
-            "rust_sdk": rust(ROOT / "sdk/rust"),
+            **dependencies,
             "go_sdk": go(),
-            "oidc_example": oidc_example(),
         },
         "environment": {
             "tested_lua_dependencies": lua(),
@@ -390,14 +423,30 @@ def negative_checks(folder, tag):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sdk", type=Path, required=True)
-    parser.add_argument("--image", required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--sdk", type=Path)
+    parser.add_argument("--image")
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--test", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--licenses-only", action="store_true")
+    mode.add_argument("--write-notices", action="store_true")
     args = parser.parse_args()
+    local = args.licenses_only or args.write_notices
+    paths = (args.sdk, args.image, args.out)
+    if (local and any(paths)) or (not local and not all(paths)):
+        parser.error("Supply --sdk, --image and --out together or choose a local check")
     try:
+        if local:
+            dependencies = check_licenses(args.write_notices)
+            if args.test:
+                licenses.negative_checks(dependencies["server"]["resolved_packages"])
+            print("Reviewed dependency inputs and server notices verified")
+            raise SystemExit(0)
         result = build(args.sdk, args.image)
         if args.test:
+            licenses.negative_checks(
+                result["dependencies"]["server"]["resolved_packages"]
+            )
             negative_checks(args.sdk, result["version"])
         with args.out.open("x") as handle:
             json.dump(result, handle, sort_keys=True, indent=2)
