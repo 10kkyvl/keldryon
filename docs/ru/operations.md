@@ -1,6 +1,6 @@
 # Docker и резервные копии
 
-Пример рассчитан на локальный Docker Engine с контейнерами Linux и сокетом Unix, Compose v2 с поддержкой `--wait`, Python 3.11+ и curl. Проверьте, что Docker работает на этой машине. Выберите свободное имя проекта. Выполняйте команды в корне репозитория.
+Пример рассчитан на локальный Docker Engine с контейнерами Linux и сокетом Unix, Compose v2 с поддержкой `--wait`, OpenSSL, Rust и curl. Проверьте, что Docker работает на этой машине. Выберите свободное имя проекта. Выполняйте команды в корне репозитория.
 
 ## Первый запуск
 
@@ -13,17 +13,14 @@ export APP_DB=keldryon
 export APP_PORT=7350
 export KELDRYON_RATE_LIMITS=0
 unset KELDRYON_ADMIN_TOKEN KELDRYON_TRUSTED_PROXY
-python3 - <<'PY'
-import os
-from pathlib import Path
-import secrets
-
-password = Path(os.environ["DB_PASSWORD_FILE"])
-password.parent.mkdir(mode=0o700)
-with password.open("x") as stream:
-    stream.write(secrets.token_hex(32))
-password.chmod(0o444)
-PY
+(
+    umask 077
+    set -C
+    mkdir -m 700 "$(dirname "$DB_PASSWORD_FILE")" &&
+    password="$(openssl rand -hex 32)" &&
+    printf '%s' "$password" > "$DB_PASSWORD_FILE" &&
+    chmod 0444 "$DB_PASSWORD_FILE"
+)
 ```
 
 Для проверки [лимитов запросов](api.md) выполните `export KELDRYON_RATE_LIMITS=1` перед запуском Compose. У клиентов за шлюзом Docker может быть общая квота источника. При прямом подключении оставьте `KELDRYON_TRUSTED_PROXY` незаданным.
@@ -45,7 +42,7 @@ curl -fsS "http://127.0.0.1:$APP_PORT/readyz"
 ```sh
 docker compose stop app
 archive="$HOME/.keldryon-alpha/before-upgrade.dump"
-python3 tools/backup.py dump "$archive"
+cargo xtask backup dump "$archive"
 ```
 
 В архиве остаются данные игры и история миграций. Обращайтесь с ним как с секретом. После восстановления игрокам потребуется войти заново.
@@ -55,7 +52,7 @@ python3 tools/backup.py dump "$archive"
 Используйте только доверенную копию. Восстановление выполняет SQL. Запустите службу базы подходящей версии через `docker compose up -d --wait db`. Выберите неиспользованное имя и не меняйте исходную базу.
 
 ```sh
-python3 tools/backup.py restore "$archive" recovered_alpha
+cargo xtask backup restore "$archive" recovered_alpha
 docker compose exec -T db psql -X -U keldryon -d recovered_alpha \
   -c 'SELECT version FROM keldryon.schema_migrations ORDER BY version' \
   -c 'SELECT count(*) FROM keldryon.accounts'
@@ -74,7 +71,7 @@ curl -fsS "http://127.0.0.1:$APP_PORT/readyz"
 
 ## Безопасная репетиция
 
-Команда `python3 tools/backup.py --test` использует временную PostgreSQL. Порядок смены узла описан в [регистрации серверов](cluster.md), проверка восстановления — в [переносе игры](recovery.md).
+Команда `cargo xtask backup --test` использует временную PostgreSQL. Порядок смены узла описан в [регистрации серверов](cluster.md), проверка восстановления — в [переносе игры](recovery.md).
 
 ## Как посмотреть метрики
 
@@ -89,4 +86,4 @@ curl -fsS "http://127.0.0.1:$APP_PORT/readyz"
 | `rpc_errors`, `rate_limited`, `queue_overflows`, `connection_refusals` | Ошибки RPC, отказы по частоте, отключения при переполнении очереди и отказы при нехватке соединений. Событие может попасть в несколько счётчиков. |
 | `project` | Очередь подбора, активные игры и сумма смен поколений у сохранённых аренд. Повторный захват на том же узле тоже может сменить поколение. При занятом пуле или ошибке чтения возвращается `null`. |
 
-Счётчики процесса обнуляются после перезапуска. Во время чтения отдельные значения могут измениться. Проверка `python3 -B tools/metrics.py` сравнивает одинаковую нагрузку с диагностикой и без неё на временной базе. См. [замеры](benchmarks.md).
+Счётчики процесса обнуляются после перезапуска. Во время чтения отдельные значения могут измениться. Проверка `cargo xtask metrics` сравнивает одинаковую нагрузку с диагностикой и без неё на временной базе. См. [замеры](benchmarks.md).

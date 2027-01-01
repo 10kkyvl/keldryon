@@ -155,7 +155,7 @@ and restore the pre-migration database with its corresponding server.
 
 The default `sparks` rules also apply to old games and lobby challenges. Both players can select a different handler by adding `"ruleset":"stride"` to `queue.join`. The queue pairs only matching rulesets. Stride allows a take of 1 or 3, including repeated values, without overshooting zero. For example, four consecutive takes of 3 give the second player the win. An unknown string or a non-string selection gives 400. A well-formed but illegal take gives 409.
 
-The server stores the selection on creation. Participants can inspect it through `match.rules` with a match ID. Keep the selected name locally while waiting. Existing v1 queue and match responses retain their original fields. Win counts and rankings span both modes. The [second game scenario](../tools/scenarios/extensions.py) checks mixed queues, denied actions, restart and a racing last move.
+The server stores the selection on creation. Participants can inspect it through `match.rules` with a match ID. Keep the selected name locally while waiting. Existing v1 queue and match responses retain their original fields. Win counts and rankings span both modes. The [second game scenario](../xtask/src/alpha/extensions.rs) checks mixed queues, denied actions, restart and a racing last move.
 
 ## Placement and separate game servers
 
@@ -180,7 +180,7 @@ Use [the tournament calls](../api/tournament.json) with 4–8 signed-in players 
 
 Seeds are ascending account IDs, independent of join order. For four entrants, slots 2 and 3 pair seeds 1–4 and 2–3. For five through eight, slots 4–7 pair 1–8, 4–5, 2–7 and 3–6. A missing opponent gives a `bye`. Winners of slots 4 and 5 meet in slot 2, winners of 6 and 7 meet in slot 3. Slot 1 is the final. With five entrants, 4 plays 5 for the right to face 1, while 2 plays 3.
 
-A `paired` match follows the ordinary deadline. The only player to accept a declined or expired ready check advances by `walkover`. A turn timeout advances the opponent. A pair that never starts, or where neither accepts, is `absent`. An empty branch gives its neighbour a bye. An empty final ends in `no_winner`. Only a played victory (`won`) earns points. A single champion ends the bracket in `finished`. Back up tournament IDs, registered account IDs and slots with matches. They have no automatic expiry. Run `python3 -B tools/tournaments.py` after building to play both bracket sizes and check restart and deadline handling.
+A `paired` match follows the ordinary deadline. The only player to accept a declined or expired ready check advances by `walkover`. A turn timeout advances the opponent. A pair that never starts, or where neither accepts, is `absent`. An empty branch gives its neighbour a bye. An empty final ends in `no_winner`. Only a played victory (`won`) earns points. A single champion ends the bracket in `finished`. Back up tournament IDs, registered account IDs and slots with matches. They have no automatic expiry. Run `cargo xtask tournaments` after building to play both bracket sizes and check restart and deadline handling.
 
 ## Invite a spectator
 
@@ -190,4 +190,4 @@ Viewing starts closed. Only Sparks revision 1 supports [spectator requests](../a
 2. The invited account polls `spectator.get` with `{"match_id":9}`. The first successful read binds the invitation to this session. The complete response looks like `{"state":"playing","version":1,"remaining":9}`. No identity, turn, deadline, route or reward details are shared. Viewers cannot confirm readiness or move in this match. They use no match slots and earn no award.
 3. Either player can send the invitation body to `spectator.revoke`. The next read returns 404. A revoked login returns 401 and a fresh login needs another invitation. An existing viewer may read the final pile until expiry. A first read after the finish, a decline, an expired match or an expired invitation returns 404.
 
-Invitations survive an application restart within their deadline. A database crash or backup restore can clear them. Reinvite if needed. After building, run `python3 -B tools/spectators.py` to check the field list, two concurrent claims, login revocation and slot usage.
+Invitations survive an application restart within their deadline. A database crash or backup restore can clear them. Reinvite if needed. After building, run `cargo xtask spectators` to check the field list, two concurrent claims, login revocation and slot usage.

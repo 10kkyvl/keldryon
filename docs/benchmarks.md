@@ -1,18 +1,18 @@
 # Local relay measurements
 
-Run from the project root on Linux or macOS with Rust and Python 3.11+. After fetching the locked dependencies, use the same release profile for both tests.
+Run from the project root on Linux or macOS with Rust. After fetching the locked dependencies, use the same release profile for both tests.
 
 ```sh
 cargo run --offline --locked --release --jobs 2 -- demo 30
-python3 tools/load.py
+cargo xtask load
 cargo test --offline --locked --release --jobs 2 fanout_cost -- --ignored --nocapture
 ```
 
-The demo builds the binary and checks a three-guest exchange. The [load test](../tools/load.py) starts a fresh release binary on an ephemeral loopback port. It passes only the loopback host and port settings to the child. It uses synthetic guests, no database, two-second socket timeouts and a 30-second run deadline. The first failed check stops the run with a nonzero exit, stage, completed sample count and one error. Discard partial results.
+The demo builds the binary and checks a three-guest exchange. The [load test](../xtask/src/database/load/mod.rs) starts a fresh release binary on an ephemeral loopback port. It passes only the loopback host and port settings to the child. It uses synthetic guests, no database, two-second socket timeouts and a 30-second run deadline. The first failed check stops the run with a nonzero exit, stage, completed sample count and one error. Discard partial results.
 
 ## What a sample measures
 
-- **Loopback, microseconds.** Two full rooms, eight guests each. After 100 warmup rounds, measure 1,000 rounds. Each round sends a 128-byte sequence string from one rotating sender per room before reading any replies. Time runs from the first socket send through validation of all 16 events, including both senders' echoes, room codes, sender IDs and text. This includes Python reads and JSON decoding. Frame construction is outside each sample. `elapsed_ms` covers the measured loop including frame construction. `total_ms` also includes startup, setup, warmup, overload checks and shutdown.
+- **Loopback, microseconds.** Two full rooms, eight guests each. After 100 warmup rounds, measure 1,000 rounds. Each round sends a 128-byte sequence string from one rotating sender per room before reading any replies. Time runs from the first socket send through validation of all 16 events, including both senders' echoes, room codes, sender IDs and text. This includes client reads and JSON decoding. Frame construction is outside each sample. `elapsed_ms` covers the measured loop including frame construction. `total_ms` also includes startup, setup, warmup, overload checks and shutdown.
 - **Overload and recovery, untimed.** A ninth guest must get `room_full` and must be unable to publish. Both rooms must still deliver correctly. After one member leaves, the same rejected socket must join and broadcast successfully. The previous member and all current members must get the expected next reply on leaving. This checks [room admission](protocol.md). The separate Rust `rooms::tests::slow` test exercises eviction on queue overflow.
 - **In-process, nanoseconds.** The manual [fanout_cost test](../src/rooms.rs) times one call to `Client::receive` for a 128-byte text field in one full room, including parsing, membership checks, serialization and eight enqueues. Each iteration drains and verifies all eight events outside the sample. `elapsed_ms` includes 1,000 warmups, 20,000 measured iterations and validation. A mismatch fails the test.
 
@@ -43,7 +43,7 @@ Direct serialization reduced median in-process p50 from 833.5 ns (range 833–87
 
 ## One match and its delivery cost
 
-Run `python3 -B tools/match_cost.py` after a debug build with the [local PostgreSQL tools](../CONTRIBUTING.md). The [trace](../tools/match_cost.py) contains two fixed synthetic inputs, start moving and stay idle. It sends the same JSON commands as relay text and as inputs to a trusted [arena](arena.md). It never archives packet contents.
+Run `cargo xtask match-cost` after a debug build with the [local PostgreSQL tools](../CONTRIBUTING.md). The [trace](../xtask/src/clients/arena/dispatch.rs) contains two fixed synthetic inputs, start moving and stay idle. It sends the same JSON commands as relay text and as inputs to a trusted [arena](arena.md). It never archives packet contents.
 
 The relay sample counts complete WebSocket frames from the sender to the relay and from the relay to **each** recipient, including the echo. For these short frames the independent calculation adds a two-byte frame header and four mask bytes on input, and a two-byte header per unmasked output. The harness compares that calculation to the actual transmitted buffer and bytes read by one and three clients. It excludes admission, room setup, control traffic, TCP and IP. On a fresh instance a local run produced 169 bytes in both cases, 193 bytes out for two deliveries and 579 bytes out for six. Sender ID width and envelope length can change these totals.
 
@@ -63,10 +63,10 @@ The 16 KiB per-reader budget still admits a maximum-length message. The 96 KiB r
 
 ## Ten minutes of mixed traffic
 
-Run `cargo build --locked --release` and `python3 -B tools/soak.py` with PostgreSQL 16. The runner creates a disposable project and samples server RSS once a second using `ps`. Each second it starts two pairs of guests, exchanges messages, pairs two accounts and finishes two Sparks games. One player signs out and back in every ten seconds. Every minute it checks the RPC count, remaining connection tasks, rooms, tickets, queue bytes and live games. The last step reconciles the ledger and both balances.
+Run `cargo build --locked --release` and `cargo xtask soak` with PostgreSQL 16. The runner creates a disposable project and samples server RSS once a second using `ps`. Each second it starts two pairs of guests, exchanges messages, pairs two accounts and finishes two Sparks games. One player signs out and back in every ten seconds. Every minute it checks the RPC count, remaining connection tasks, rooms, tickets, queue bytes and live games. The last step reconciles the ledger and both balances.
 
 The run stops at the first wrong result, more than one second of pacing lag, p99 over 100 ms, sampled server RSS above 128 MiB, growth above 32 MiB from the first minute peak or a failure to drain within three seconds. The latency series combines individual RPCs with completed echo-and-peer deliveries. It excludes setup, guest upgrades, shutdown and diagnostic reads.
 
 On one local machine on 2026-12-31 UTC, ten 60-second windows completed 1,200 games, 2,400 guest connections and 12,122 RPCs before the two final balance reads. All ten windows drained with zero errors. The highest interval p99 was 13.724 ms. Peak sampled RSS was 7,440 KiB in the first minute, 7,472 KiB overall and 6,560 KiB in the last minute. This was a paced lifecycle test with two simultaneous guest sockets. It does not measure maximum concurrency, long-term memory stability or hosted Arena throughput.
 
-The separate debug-build `python3 -B tools/metrics.py` drill recorded 28 numeric fields after 1,000 distinct room IDs. A controlled lock produced a 375 ms game wait and a 346 ms pool wait. In the clean copy, 900 measured `auth.me` calls per setting gave p50/p99 of 0.445/0.921 ms disabled and 0.455/0.884 ms enabled. The median difference was +2.25%. A separate local run gave −6.24%. The sign changed, so these trials cannot establish a stable overhead.
+The separate debug-build `cargo xtask metrics` drill recorded 28 numeric fields after 1,000 distinct room IDs. A controlled lock produced a 375 ms game wait and a 346 ms pool wait. In the clean copy, 900 measured `auth.me` calls per setting gave p50/p99 of 0.445/0.921 ms disabled and 0.455/0.884 ms enabled. The median difference was +2.25%. A separate local run gave −6.24%. The sign changed, so these trials cannot establish a stable overhead.

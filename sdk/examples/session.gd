@@ -1,7 +1,7 @@
 # tools/player_session.py stands in for the game's account UI on a private pipe.
 extends SceneTree
 
-const Client = preload("res://operations.gd")
+const Client = preload("res://addons/keldryon/operations.gd")
 const DENIED := {"status": 401, "error": "unauthorized"}
 
 var port := OS.get_environment("PORT").to_int()

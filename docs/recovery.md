@@ -7,19 +7,19 @@ synthetic data on a trusted local machine.
 
 ## Rehearse the transfer
 
-Run as a non-root user with Python 3.11+ and the [PostgreSQL 16 tools](../CONTRIBUTING.md),
+Run as a non-root user with Rust and the [PostgreSQL 16 tools](../CONTRIBUTING.md),
 including `createdb`, `pg_dump` and `pg_restore` in the same directory as `initdb`.
 Set `KELDRYON_PG_BIN` to that directory if `initdb` is outside your search path.
 
 ```sh
 cargo build --locked
-python3 tools/recovery.py
+cargo xtask recovery
 ```
 
-The [drill](../tools/recovery.py) takes no arguments. It starts two successive
+The [drill](../xtask/src/database/recovery.rs) takes no arguments. It starts two successive
 PostgreSQL clusters with private Unix sockets and separate game processes on
 loopback. It uses the compiled server, real HTTP calls and the same
-[dump and restore functions](../tools/backup.py) as the Compose helper.
+[dump and restore functions](../xtask/src/database/mod.rs) as the Compose helper.
 In this drill `pg_dump` opens the private output file directly so it can
 update the catalog in place. Redirecting its output to a file opened in
 append mode can leave a second catalog after the data. Compose streams the
@@ -129,11 +129,11 @@ restore can lose every move since the archive. A lost Arena worker can
 lose the entire in-memory race up to the last tick before the result was
 committed. This procedure cannot restore that simulation.
 
-After the build above, run the [counter drill](../tools/match_recovery.py)
+After the build above, run the [counter drill](../xtask/src/database/match_recovery.rs)
 with the same local PostgreSQL 16 tools.
 
 ```sh
-python3 -B tools/match_recovery.py
+cargo xtask match-recovery
 ```
 
 Expect `Counter recovery OK`. The drill compares two isolated projects,
@@ -149,7 +149,7 @@ For dumps from Compose, set `KELDRYON_PG_BIN` to a PostgreSQL 16 tool directory 
 After the build above, rehearse with synthetic data on a trusted Unix host.
 
 ```sh
-python3 -B tools/verify_backup.py --test
+cargo xtask verify-backup --test
 ```
 
 Expect `Backup verification OK`. This runs two successful cycles, tries a truncated dump, incorrect profile and reward, and an older journal. It injects an interruption and an out-of-space error just before replacing the last good report. It checks the original sessions and retention on disk. No scheduler or service is installed.
@@ -159,9 +159,9 @@ For a recurring check, reserve one synthetic player with a saved profile and exa
 Set `archive` and `probe` to the input paths. Set `store` to a dedicated local directory outside the checkout and separate from both inputs. Create it once with `mkdir -m 700 "$store"`. After each completed dump, have your scheduler run this one-shot command from the matching checkout. Choose a positive retention period in days.
 
 ```sh
-python3 -B tools/verify_backup.py "$archive" "$store" --keep-days 14 < "$probe"
+cargo xtask verify-backup "$archive" "$store" --keep-days 14 < "$probe"
 ```
 
-The [verifier](../tools/verify_backup.py) imports a private copy into a disposable PostgreSQL 16 cluster. It accepts no database address. It requires zero sessions, starts a matching loopback server and checks sign-in, profile version and contents, reward history and balance. Only then does it select `verified-<sha256>.dump` by atomically replacing `latest.json`. The printed report includes the digest, schema and Unix check time. `restore_ms` measures catalog check through committed import verification. `ledger_age_seconds` measures time since the newest reward across all players at check time. Quiet games can have old rewards even in a fresh dump. Other writes do not advance this clock.
+The [verifier](../xtask/src/database/verify.rs) imports a private copy into a disposable PostgreSQL 16 cluster. It accepts no database address. It requires zero sessions, starts a matching loopback server and checks sign-in, profile version and contents, reward history and balance. Only then does it select `verified-<sha256>.dump` by atomically replacing `latest.json`. The printed report includes the digest, schema and Unix check time. `restore_ms` measures catalog check through committed import verification. `ledger_age_seconds` measures time since the newest reward across all players at check time. Quiet games can have old rewards even in a fresh dump. Other writes do not advance this clock.
 
 Successful checks remove other managed dumps older than the chosen period by file modification time. Manage the original dumps and probe separately. On a nonzero exit inspect `latest.json` and verify the referenced digest before use. Free space or correct the inputs and retry. A forced kill can leave private scratch files. A failure after selection can leave cleanup incomplete. A journal with an earlier last reward cannot replace the selection.

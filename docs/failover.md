@@ -7,16 +7,16 @@ five seconds and zero lost acknowledged moves.
 
 ## Run locally
 
-Use a non-root account on Linux or macOS with Python 3.11+ and the
+Use a non-root account on Linux or macOS with Rust and the
 [PostgreSQL tools](../CONTRIBUTING.md#disposable-postgresql-check), including
 `createdb`. From the project root run
 
 ```sh
 cargo build --locked
-KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/failover.py
+KELDRYON_PG_BIN="$(pg_config --bindir)" cargo xtask failover
 ```
 
-The [drill](../tools/failover.py) accepts no connection arguments. It uses
+The [drill](../xtask/src/database/failover.rs) accepts no connection arguments. It uses
 loopback HTTP on temporary ports and private Unix sockets for PostgreSQL.
 It sends fault signals only to game processes it starts. Success, assertion
 failures, Ctrl+C and SIGTERM all trigger cleanup. Allow time for pending
@@ -63,7 +63,7 @@ commit. An HTTP response lost after commit still requires reconciliation.
 
 ## Disconnect one process from PostgreSQL
 
-The [socket fixture](../tools/pg_link.py) forwards only the owner's database
+The [socket fixture](../xtask/src/database/pg_link.rs) forwards only the owner's database
 traffic. In two fresh projects the second player takes the last spark at
 version 5. The fixture closes all of that owner's database connections and
 refuses new ones at a specific protocol message. Both calls return HTTP 503
@@ -113,11 +113,11 @@ network partitions between machines or sustained load.
 
 The drill above exercises the original unregistered workers. In a [registered project](cluster.md), route expiry reflects the worker heartbeat while the match is active. Stop accepting new matches with `admin.drain`. A clean stop releases ownership. A stopped or expired process can be replaced by an eligible worker in the same region.
 
-The separate [TypeScript routing example](../sdk/routing.mjs) uses two live local processes and the caller's list of trusted loopback ports. It exercises lease transfer, an old writer and loss before and after a move. The harness injects loss in the client transport and a cycle with synthetic responses. A separate run replaces a registered worker while it still serves reads and routes the next write to its new generation. The actual writes and reward checks use PostgreSQL. Run `python3 -B tools/alpha.py sdk` after building. See [SDK recovery](sdk.md#routing-a-move) for the bounded retry policy.
+The separate [TypeScript routing example](../sdk/routing.mjs) uses two live local processes and the caller's list of trusted loopback ports. It exercises lease transfer, an old writer and loss before and after a move. The harness injects loss in the client transport and a cycle with synthetic responses. A separate run replaces a registered worker while it still serves reads and routes the next write to its new generation. The actual writes and reward checks use PostgreSQL. Run `cargo xtask alpha sdk` after building. See [SDK recovery](sdk.md#routing-a-move) for the bounded retry policy.
 
 ## Test a second host
 
-Use two authorized machines. The client host needs PostgreSQL 16 tools, OpenSSH with Unix socket forwarding, Python 3.11+ and the local debug build. The worker host needs an unprivileged SSH account, a verified host key, Python 3, GNU timeout and an executable private temporary directory under /tmp. Use a dedicated SSH alias without other forwards. The test does not change system services or expose a public listener.
+Use two authorized machines. The client host needs PostgreSQL 16 tools, OpenSSH with Unix socket forwarding, Rust and the local debug build. The worker host needs an unprivileged SSH account, a verified host key, GNU timeout and an executable private temporary directory under /tmp. Use a dedicated SSH alias without other forwards. The test does not change system services or expose a public listener.
 
 Build the remote executable from the same checkout for the worker architecture. For an x86-64 Linux worker the following example uses the repository Dockerfile. Replace the alias with your test host.
 
@@ -125,15 +125,19 @@ Build the remote executable from the same checkout for the worker architecture. 
 cargo build --locked
 docker buildx build --platform linux/amd64 --load -t local-keldryon-drill .
 work=$(mktemp -d)
+docker run --rm --platform linux/amd64 --network none \
+  -v "$PWD/xtask/src/database/remote_worker.rs:/worker.rs:ro" \
+  -v "$work:/out" rust:1.99-slim-bookworm \
+  rustc --edition=2024 -O /worker.rs -o /out/controller
 container=$(docker create local-keldryon-drill)
 docker cp "$container:/usr/local/bin/keldryon" "$work/worker"
 docker rm "$container"
-python3 -B tools/two_hosts.py --host studio-test --binary "$work/worker" --arena
-rm "$work/worker"
+cargo xtask two-hosts --host studio-test --binary "$work/worker" --arena
+rm "$work/worker" "$work/controller"
 rmdir "$work"
 ```
 
-The test uploads that binary into a private temporary directory, passes a disposable database login over stdin and forwards a private PostgreSQL socket. Only the test worker is paused. A second run interrupts the worker's database link before an update. Each trial requires zero lost confirmed commands, one writable owner, one result and one payout. Stop on any mismatch or a recovery pause of five seconds or more. The timer starts at the pause request or database cut and ends when the next move commits and the client receives the response. The optional Arena case includes both reconnects. Closing the controller stops the child. Normal cleanup removes the worker, forwarding socket, remote directory and disposable database. If the SSH link fails, check that the fixture has timed out and remove only its own remaining test files.
+By default the test looks for `controller` beside `worker`. Use `--controller PATH` for a different location. The test uploads both executables into a private temporary directory, passes a disposable database login over stdin and forwards a private PostgreSQL socket. Only the test worker is paused. A second run interrupts the worker's database link before an update. Each trial requires zero lost confirmed commands, one writable owner, one result and one payout. Stop on any mismatch or a recovery pause of five seconds or more. The timer starts at the pause request or database cut and ends when the next move commits and the client receives the response. The optional Arena case includes both reconnects. Closing the controller stops the child. Normal cleanup removes both files, forwarding socket, remote directory and disposable database. If the SSH link fails, check that the fixture has timed out and remove only its own remaining test files.
 
 Three consecutive runs on two machines on 2026-12-31 measured 1.227–1.339 s to resume play after a worker pause and 0.527–0.688 s after a database link cut. Turn-based Arena recovered in 1.790–2.049 s. Each of the nine matches retained every acknowledged command and issued one award. Connecting both Arena seats and confirming the first command before the pause took 5.327–6.153 s. This startup time is separate from the recovery measurement.
 

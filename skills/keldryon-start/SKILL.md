@@ -16,10 +16,10 @@ Find the repository root with Cargo.toml, src/demo.rs and docs/install.md. For a
 
 Stop before using real credentials, opening public listeners or changing an existing database. Report commands, observed checks, cleanup and any missing prerequisites.
 
-Use `python3 -B tools/guest.py` with Node 26 for v2 disconnects. A 4002 close revokes the seat. Start over with a fresh ticket. Check optional server limits with `python3 -B tools/admission.py` and local PostgreSQL.
+Use `cargo xtask guest` with Node 26 for v2 disconnects. A 4002 close revokes the seat. Start over with a fresh ticket. Check optional server limits with `cargo xtask admission` and local PostgreSQL.
 
-For operator diagnostics use `KELDRYON_METRICS=1` with PostgreSQL and the owner credential. Check `/metrics` on loopback and `python3 -B tools/metrics.py` for bounded series. The debug smoke test `python3 -B tools/soak.py --smoke` is separate from the ten-minute release run.
+For operator diagnostics use `KELDRYON_METRICS=1` with PostgreSQL and the owner credential. Check `/metrics` on loopback and `cargo xtask metrics` for bounded series. The debug smoke test `cargo xtask soak --smoke` is separate from the ten-minute release run.
 
-Before a listener starts, run `cargo run --locked -- doctor`. Separate port conflicts from schema errors. Never migrate an existing game automatically. For a local Go SDK trial use `python3 -B tools/first_game.py` with Go 1.26 and PostgreSQL 16 tools. For a candidate, verify previous clients and the component report before describing it as tested. For Unity use keldryon-unity. Use the v0.4.0 source package or look for `keldryon-unity.tgz` in `SHA256SUMS` on later releases.
+Before a listener starts, run `cargo run --locked -- doctor`. Separate port conflicts from schema errors. Never migrate an existing game automatically. For a local Go SDK trial use `cargo xtask first-game` with Go 1.26 and PostgreSQL 16 tools. For a candidate, verify previous clients and the component report before describing it as tested. For Unity use keldryon-unity. Use the v0.4.0 source package or look for `keldryon-unity.tgz` in `SHA256SUMS` on later releases.
 
 For a closed network pilot keep the API listener private and run the [gateway drill](https://10kkyvl.github.io/keldryon/docs/gateway/) on disposable data. Back up before schema 25. An SSH worker drill requires a separately authorized test host.

@@ -5,8 +5,8 @@ Build the same binary as the API. The standalone Unix example supplies synthetic
 ```sh
 cargo build --locked
 cargo test --locked arena
-python3 -B tools/arena.py
-python3 -B tools/arena.py --isolation
+cargo xtask arena
+cargo xtask arena --isolation
 ```
 
 ## One process per race
@@ -75,17 +75,17 @@ A win commits the result, ten coins, one point and any first-win grant together.
 This local example polls PostgreSQL and saves a bounded snapshot under the shared game lock. It retains the journal, two numerical session IDs and seat generations with the match, without bearer tokens. To test two real processes, including a suspended owner, run from the repository root after building with [local PostgreSQL tools](../CONTRIBUTING.md). The test removes its temporary cluster and prints `Arena rejoin OK, both clocks, fenced takeover and one award`.
 
 ```sh
-python3 -B tools/arena_rejoin.py
+cargo xtask arena-rejoin
 ```
 
 ## Resource isolation experiment
 
-`--isolation` runs the trusted race alongside a fixed Python pressure fixture. The supervisor requires Linux or macOS with Unix process limits and an accessible `/bin/ps` RSS reading. It fails closed when those checks or worker setup fail. Both children start with empty environments and private pipes. Python runs with `-I -S`. No supplied program, plugin, path or source is accepted by the handlers.
+`--isolation` runs the trusted race alongside a fixed Rust pressure fixture. The supervisor requires Linux or macOS with Unix process limits and an accessible `/bin/ps` RSS reading. It fails closed when those checks or worker setup fail. Both children start with empty environments and private pipes. No supplied program, plugin, path or source is accepted by the handlers.
 
 The fixture installs a one-second kernel CPU limit and disables core files. Four cases exercise a 250 ms wall-time budget, a 48 MiB sampled resident-memory threshold, 64 input bytes and 64 output bytes including control markers. A single controlled 64 MiB allocation deliberately crosses the RSS threshold. Sampling can detect an excess only after allocation. This experiment assumes trusted handlers with bounded allocations. It offers no hard resident-memory ceiling, filesystem confinement or protection from arbitrary code.
 
-The supervisor expects `time_limit`, `memory_limit`, `input_limit` and `output_limit` twice each, reaps each fixture and never retries a failure automatically. The race must finish with ten steps in lane one, the exact ten-mask journal, identical snapshots on both sockets and the matching result. The reported maximum covers the ten loopback intervals from sending a command to reading both snapshots. It includes Python and local scheduling costs. It is a diagnostic sample under injected load.
+The supervisor expects `time_limit`, `memory_limit`, `input_limit` and `output_limit` twice each, reaps each fixture and never retries a failure automatically. The race must finish with ten steps in lane one, the exact ten-mask journal, identical snapshots on both sockets and the matching result. The reported maximum covers the ten loopback intervals from sending a command to reading both snapshots. It includes client processing and local scheduling costs. It is a diagnostic sample under injected load.
 
 ## Run two different SDKs
 
-Build with `cargo build --locked`. With the [client toolchains and PostgreSQL 16](../CONTRIBUTING.md), run `python3 -B tools/arena_clients.py --engine godot`. To select a specific client, try `python3 -B tools/arena_clients.py go`. Resolve the logical server from the trusted local map. Keep both players' credentials separate. After a terminal state, close the socket promptly. The server gives clients up to 500 ms to close so native clients can consume that final event. If delivery fails, check `match.get` after settlement.
+Build with `cargo build --locked`. With the [client toolchains and PostgreSQL 16](../CONTRIBUTING.md), run `cargo xtask arena-clients --engine godot`. To select a specific client, try `cargo xtask arena-clients go`. Resolve the logical server from the trusted local map. Keep both players' credentials separate. After a terminal state, close the socket promptly. The server gives clients up to 500 ms to close so native clients can consume that final event. If delivery fails, check `match.get` after settlement.

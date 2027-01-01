@@ -23,4 +23,4 @@ for (const event of page.events) {
 }
 ```
 
-Retry pending acknowledgments from stored IDs after a disconnect. Call `inbox.close()` before switching accounts. It suppresses late delivery and leaves an outstanding HTTP request to finish within its deadline. Start a new helper with the new account's own cursor. See the [live SDK test](../sdk/inbox.mjs) and [two-session and retention tests](../tools/scenarios/stream.py).
+Retry pending acknowledgments from stored IDs after a disconnect. Call `inbox.close()` before switching accounts. It suppresses late delivery and leaves an outstanding HTTP request to finish within its deadline. Start a new helper with the new account's own cursor. See the [live SDK test](../sdk/inbox.mjs) and [two-session and retention tests](../xtask/src/alpha/stream.rs).

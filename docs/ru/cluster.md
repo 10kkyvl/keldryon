@@ -30,4 +30,4 @@ KELDRYON_NODE_NAME=blue KELDRYON_NODE_REGION=eu-1 KELDRYON_NODE_SLOTS=4 \
 3. Дождитесь `active: 0`. Истечение заданного срока только отмечает просрочку. Повтор не продлевает срок.
 4. Для возобновления передайте `seconds: 0`. При 409 обновите поколение. Режим сохраняется при замене узла.
 
-Для проверки используйте `python3 -B tools/cluster.py` и [сценарий отказа](failover.md).
+Для проверки используйте `cargo xtask cluster` и [сценарий отказа](failover.md).

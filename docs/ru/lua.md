@@ -8,14 +8,14 @@
 
 ## Проверка комнаты
 
-Настройте LuaRocks для той же версии, которую показывает `lua -v`. Установите LuaSocket и dkjson. Для гостевых комнат дополнительно нужны luaossl и заголовочные файлы OpenSSL. В корне проекта с Python 3.11+ выполните
+Настройте LuaRocks для той же версии, которую показывает `lua -v`. Установите LuaSocket и dkjson. Для гостевых комнат дополнительно нужны luaossl и заголовочные файлы OpenSSL. В корне проекта с Rust выполните
 
 ```sh
 luarocks install luasocket
 luarocks install dkjson
 luarocks install luaossl
 cargo build --locked
-python3 -B tools/examples.py --guest lua
+cargo xtask examples --guest lua
 ```
 
 Ожидайте `lua guest=ok`. Если модуль не найден, проверьте пути командой `luarocks path`. В игре откройте соединение через `k.open_guest(port)`, отправьте команду через `guest:send` и прочитайте событие через `guest:next()`. После `guest:close()` откройте новое соединение и войдите в комнату с новым номером игрока.
@@ -25,7 +25,7 @@ python3 -B tools/examples.py --guest lua
 Для комнаты v2 оба игрока открывают соединение через `k.open_recoverable_guest(port)`. С той же настройкой запустите [пример](../../sdk/lua/examples/resume.lua).
 
 ```sh
-python3 -B tools/examples.py --resume lua
+cargo xtask examples --resume lua
 ```
 
 Ожидайте `lua resume=ok`. После события `joined` передавайте в каждой команде `say` номер `seq = guest.next_sequence`. Прочитайте своё сообщение через `guest:next()`, прежде чем брать следующий номер. Повтор принятого номера вернёт `invalid_sequence`.
@@ -36,7 +36,7 @@ python3 -B tools/examples.py --resume lua
 
 ## Чтение профиля
 
-С [утилитами базы данных](clients.md) выполните `python3 -B tools/examples.py --sdk lua`. До выхода из игры передайте в функцию данные `account` из ответа регистрации или входа.
+С [утилитами базы данных](clients.md) выполните `cargo xtask examples --sdk lua`. До выхода из игры передайте в функцию данные `account` из ответа регистрации или входа.
 
 ```lua
 local k = require("keldryon")
@@ -54,7 +54,7 @@ return profile.data, profile.version
 
 ## Как пройти гонку Arena
 
-Для [примера Lua](../../sdk/lua/examples/arena.lua) нужны перечисленные выше зависимости WebSocket, Node 26 для соперника и [утилиты PostgreSQL 16](clients.md). Из корня репозитория после `cargo build --locked` запустите `python3 -B tools/arena_clients.py lua`. После строки `lua + ts worker arena=ok` сценарий поменяет игроков местами, проверит оба режима времени на API и удалит временную базу.
+Для [примера Lua](../../sdk/lua/examples/arena.lua) нужны перечисленные выше зависимости WebSocket, Node 26 для соперника и [утилиты PostgreSQL 16](clients.md). Из корня репозитория после `cargo build --locked` запустите `cargo xtask arena-clients lua`. После строки `lua + ts worker arena=ok` сценарий поменяет игроков местами, проверит оба режима времени на API и удалит временную базу.
 
 После [выделения сервера](dispatch.md) передайте ответ `player:arena_ticket({match_id = id})` в `k.open_arena(id, ticket, ports)`. В таблице укажите доверенные имена и локальные порты. Объявите `local arena <close>` для автоматического закрытия. Прочитайте `arena:next()`, отправьте `arena:send(true)` и читайте до `terminal`. Победитель указан в `winner_id`. После записи результата сверьте его через `player:match_get`.
 

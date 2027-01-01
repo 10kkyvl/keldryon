@@ -1,12 +1,12 @@
 # Автономное обновление сервера
 
-[Утилита выпуска](../../tools/releases.py) выбирает исполняемый файл на машине студии. Обновление данных и перезапуск процессов выполняются отдельно. Работайте с доверенными файлами на локальном диске от непривилегированного пользователя. Нужны Python 3.11+, доступный для запуска рабочий каталог и `/usr/bin/openssl`.
+[Утилита выпуска](../../xtask/src/offline/release.rs) выбирает исполняемый файл на машине студии. Обновление данных и перезапуск процессов выполняются отдельно. Работайте с доверенными файлами на локальном диске от непривилегированного пользователя. Нужны Rust, доступный для запуска рабочий каталог и `/usr/bin/openssl`.
 
 ## Репетиция на временных файлах
 
 ```sh
 cargo build --locked
-python3 tools/releases.py --test
+cargo xtask releases --test
 ```
 
 Сценарий проверяет выбор версии, отказ от неподходящего пакета и возврат к предыдущей сборке. Для проверки с базой используйте [репетицию обновления](upgrade.md).
@@ -21,12 +21,7 @@ version=1.0.0
 bundle="$HOME/keldryon-$version"
 mkdir "$bundle" &&
 cp "$artifact" "$bundle/keldryon" &&
-python3 - "$version" "$bundle" <<'PY'
-import hashlib, pathlib, sys
-folder = pathlib.Path(sys.argv[2])
-digest = hashlib.sha256((folder / "keldryon").read_bytes()).hexdigest()
-(folder / "manifest").write_bytes(f"keldryon {sys.argv[1]} {digest}\n".encode("ascii"))
-PY
+cargo xtask releases manifest "$bundle" "$version"
 ```
 
 Задайте `signing_key` как путь к закрытому ключу выпуска на машине подписи. Никогда не переносите его на игровой сервер. Не перезаписывайте существующие файлы.
@@ -44,9 +39,9 @@ PY
 
 ```sh
 node="$HOME/keldryon-node"
-python3 tools/releases.py init "$node" "$HOME/release-public.pem"
-python3 tools/releases.py install "$node" "$HOME/keldryon-1.0.0" 1.0.0
-python3 tools/releases.py status "$node"
+cargo xtask releases init "$node" "$HOME/release-public.pem"
+cargo xtask releases install "$node" "$HOME/keldryon-1.0.0" 1.0.0
+cargo xtask releases status "$node"
 "$node/current/keldryon" demo
 ```
 
@@ -59,8 +54,8 @@ python3 tools/releases.py status "$node"
 Для следующего выпуска подготовьте второй одобренный пакет. Сначала сохраните [резервную копию](operations.md) и остановите запись.
 
 ```sh
-python3 tools/releases.py install "$node" "$HOME/keldryon-1.1.0" 1.1.0
-python3 tools/releases.py status "$node"
+cargo xtask releases install "$node" "$HOME/keldryon-1.1.0" 1.1.0
+cargo xtask releases status "$node"
 ```
 
 ## Возврат
@@ -68,8 +63,8 @@ python3 tools/releases.py status "$node"
 Выберите известную предыдущую версию.
 
 ```sh
-python3 tools/releases.py rollback "$node" 1.0.0
-python3 tools/releases.py status "$node"
+cargo xtask releases rollback "$node" 1.0.0
+cargo xtask releases status "$node"
 ```
 
 Сверьте статус и восстановите совместимую базу. Не редактируйте вручную указатели и каталог версий после ошибки. Сохраните диагностические данные без ключей и проверьте активную версию до следующего запуска.
@@ -81,7 +76,7 @@ python3 tools/releases.py status "$node"
 ```sh
 docker pull debian:bookworm-slim
 docker build -t keldryon:inventory .
-python3 -B tools/components.py --sdk /tmp/sdk-assets --image keldryon:inventory --out /tmp/components.json --test
+cargo xtask components --sdk /tmp/sdk-assets --image keldryon:inventory --out /tmp/components.json --test
 ```
 
 Выберите новое имя отчёта. В JSON попадут контрольные суммы файлов серверного архива, шести SDK, руководств и навыков. Для образа указаны его идентификатор, базовый образ, файлы, версии пакетов Debian и пути к уведомлениям. Временные контейнеры создаются и удаляются без запуска. Соберите образ из текущих исходников прямо перед проверкой. Сама ведомость не доказывает происхождение исполняемого файла.
@@ -94,11 +89,11 @@ python3 -B tools/components.py --sdk /tmp/sdk-assets --image keldryon:inventory 
 
 ## Проверьте права перед распространением сборки
 
-Эти проверки появились в ветке `main` после тега `0.4.0`. Запустите их из корня полной копии репозитория. Понадобятся Python 3.11+, Cargo и `curl`. Для каждого отчёта выберите новое имя файла.
+Эти проверки появились в ветке `main` после тега `0.4.0`. Запустите их из корня полной копии репозитория. Понадобятся Cargo и `curl`. Для каждого отчёта выберите новое имя файла.
 
 ```sh
-python3 -B tools/components.py --licenses-only --test
-python3 -B tools/provenance.py --compare --report /tmp/provenance.json
+cargo xtask components --licenses-only --test
+cargo xtask provenance --compare --report /tmp/provenance.json
 ```
 
 Первая команда сверяет ранее проверенные зависимости и уведомления сервера с архивами из `Cargo.lock`. Она работает без Docker. Вторая скачивает зафиксированные версии открытых проектов и сравнивает их локально. В отчёте проверьте контрольные суммы файлов и версии источников. Совпадение 40 слов подряд без учёта регистра и пунктуации требует разбора. Исключение составляют проверенные фрагменты списков зависимостей. Если архив недоступен или контрольная сумма изменилась, проверка остановится. До публикации проверьте найденные фрагменты и условия их использования. Короткие или переработанные фрагменты и материалы вне выборки могут остаться незамеченными.

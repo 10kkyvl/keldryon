@@ -8,9 +8,9 @@ Install the [development tools](../CONTRIBUTING.md), OpenSSL 3 and Docker. Use N
 
 ```sh
 docker pull nginx:1.30.7-alpine
-docker pull python:3.12-alpine
+docker pull rust:1.99-slim-bookworm
 cargo build --locked
-python3 -B tools/edge.py --engine godot
+cargo xtask edge --engine godot
 ```
 
 Replace `godot` with the path to your engine. The test creates its own CA, two API processes and a disposable PostgreSQL cluster. A client in a separate container signs in, saves a profile, opens a guest room and races through a second gateway. On Docker Desktop the client joins a private bridge. On Linux the disposable containers share host networking and use loopback.
@@ -24,7 +24,7 @@ The five SDK tests let the first worker's lease expire between ready checks. Eac
 3. Render the configuration below into a dedicated directory owned by the service. Replace the bind address with the interface on your isolated test network. The PID path uses the listen port. Give the service permission to create that file in /run or choose a private writable directory. Review the generated routes on each API update.
 
 ```sh
-python3 -B tools/gateway.py --bind 127.0.0.1 --listen 8443 --port 7350 \
+cargo xtask gateway --bind 127.0.0.1 --listen 8443 --port 7350 \
   --certs /run/keldryon > "$PWD/game.conf"
 nginx -t -c "$PWD/game.conf"
 nginx -c "$PWD/game.conf"

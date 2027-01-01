@@ -4,18 +4,18 @@ For a networked game, configure [HTTPS, WSS and trusted node addresses](gateway.
 
 For a separate project, [install an SDK from GitHub](packages.md). The steps below use the source checkout.
 
-Use Godot 4.8 stable or 4.7.2 (standard edition), Python 3.11+ and the
+Use Godot 4.8 stable or 4.7.2 (standard edition), Rust and the
 [PostgreSQL 16 tools](../CONTRIBUTING.md). From the repository root run
 
 ```sh
 cargo build --locked
-python3 -B tools/godot.py --require-engine
+cargo xtask godot --require-engine
 ```
 
 If `godot` is outside PATH, pass `--engine` followed by the executable. On macOS, for an app named `Godot 4.8.app` in Downloads, use
 
 ```sh
-python3 -B tools/godot.py --require-engine --engine "$HOME/Downloads/Godot 4.8.app/Contents/MacOS/Godot"
+cargo xtask godot --require-engine --engine "$HOME/Downloads/Godot 4.8.app/Contents/MacOS/Godot"
 ```
 
 The default starts two headless processes. Add `--show` to watch both
@@ -23,7 +23,7 @@ windows play automatically on a desktop. The launcher checks generated
 models even when the engine is absent. Without `--require-engine` a missing
 engine reports that the scene was skipped. This proves generation only.
 
-The [launcher](../tools/godot.py) creates an isolated PostgreSQL cluster,
+The [launcher](../xtask/src/clients/godot.rs) creates an isolated PostgreSQL cluster,
 starts the Rust server on a free loopback port and stages the
 [scene](../examples/godot/pair.tscn) together with the generated SDK.
 Two disposable accounts receive login credentials on standard input only.
@@ -38,13 +38,12 @@ snapshots and verifies one award again after restarting the server.
 
 ## Use the generated client
 
-Copy [client.gd](../sdk/client.gd) and [operations.gd](../sdk/operations.gd)
-into the same directory in your Godot project. Create one client per scope
-and add it to the scene tree before use. For example, given an existing
-player session in memory
+[Install the Godot SDK](packages.md#godot) beside `project.godot`. Godot provides `preload()`. Keldryon supplies [operations.gd](../addons/keldryon/operations.gd) and [client.gd](../addons/keldryon/client.gd) together in `addons/keldryon/`. You do not need to write or generate these files. If the resource cannot be found, check for a nested `addons/addons/` directory.
+
+Create one client per role and add it to the scene tree before use. This example uses a player token already in memory.
 
 ```gdscript
-const Client = preload("res://operations.gd")
+const Client = preload("res://addons/keldryon/operations.gd")
 
 func read_match(port: int, token: String, match_id: int) -> void:
     var player = Client.new(port, "player", token)
@@ -72,7 +71,7 @@ and [compatibility checks](compatibility.md).
 
 ## Native guest rooms and account recovery
 
-Copy `sdk/guest.gd` into your Godot project and add an instance as a child node. For a full example use the WebSocket tab on [the example page](clients.md). Run `python3 -B tools/examples.py --guest godot` from a checkout with a built server. The script starts two native clients, checks delivery, leaves and reconnects. Browser exports cannot send the required upgrade header.
+The add-on includes `res://addons/keldryon/guest.gd`. Add an instance as a child node. For a full example use the WebSocket tab on [the example page](clients.md). Run `cargo xtask examples --guest godot` from a checkout with a built server. The script starts two native clients, checks delivery, leaves and reconnects. Browser exports cannot send the required upgrade header.
 
 Call `await guest.open(port)`, then `guest.create()` and `await guest.next()`. Check the local error first and inspect the returned event before reading a room code. Admission allows six seconds. Waiting for an event allows 65 seconds. Close the guest before reconnecting. A new connection starts outside any room.
 
@@ -80,13 +79,13 @@ For persistent RPCs keep `client.gd`, `operations.gd` and `rotation.gd` together
 
 ## Restore a native room connection
 
-Run `python3 -B tools/examples.py --resume godot --engine godot` after building the server. In [the example](../sdk/examples/resume.gd) both nodes call `await guest.open(port, true)` to select v2. After joining, send with `guest.say(guest.room, text, guest.next_sequence)` and await the echo with `await guest.next()`.
+Run `cargo xtask examples --resume godot --engine godot` after building the server. In [the example](../sdk/examples/resume.gd) both nodes call `await guest.open(port, true)` to select v2. After joining, send with `guest.say(guest.room, text, guest.next_sequence)` and await the echo with `await guest.next()`.
 
 After a transport error call `await guest.resume()` on the same node. For a controlled pause call `guest.disconnect_for_resume()` first. When `guest.gap` is true, fetch the full state from your game. A successful `left` frees the seat. `close()` also forgets the local proof. Native WebSocketPeer does not expose the HTTP status of a rejected upgrade to this client. Treat a failed handshake as a transport error and avoid retry loops beyond the [seat deadline](protocol.md).
 
 ## Play an Arena match
 
-The [native example](../sdk/examples/arena.gd) uses Godot 4.8, Node 26 as the opponent and [PostgreSQL 16 tools](clients.md). From the repository root after `cargo build --locked`, run `python3 -B tools/arena_clients.py godot --engine godot`. Replace the last argument with the engine path as needed. Expect `godot + ts worker arena=ok`. The launcher swaps lanes, checks both API clocks and removes its temporary database.
+The [native example](../sdk/examples/arena.gd) uses Godot 4.8, Node 26 as the opponent and [PostgreSQL 16 tools](clients.md). From the repository root after `cargo build --locked`, run `cargo xtask arena-clients godot --engine godot`. Replace the last argument with the engine path as needed. Expect `godot + ts worker arena=ok`. The launcher swaps lanes, checks both API clocks and removes its temporary database.
 
 Add an instance of `arena.gd` beside the player node. After [dispatch](dispatch.md), use your `rpc_arena_ticket` response in `await arena.open(id, seat.data, ports)`. Map only trusted names to loopback ports. Read `await arena.next()`, call `arena.send(true)` and continue reading until `terminal`. Check `winner_id` and use `rpc_match_get` after settlement for the recorded winner.
 

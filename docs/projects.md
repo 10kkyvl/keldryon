@@ -9,16 +9,16 @@ request.
 
 ## Rehearse isolation and recovery
 
-Use a non-root account, Python 3.11+ and [PostgreSQL 16](../CONTRIBUTING.md)
+Use a non-root account, Rust and [PostgreSQL 16](../CONTRIBUTING.md)
 with `createdb`, `pg_dump` and `pg_restore` next to `initdb`. Set
 `KELDRYON_PG_BIN` to that directory if needed. From the project root run
 
 ```sh
 cargo build --locked
-python3 -B tools/projects.py
+cargo xtask projects
 ```
 
-The [drill](../tools/projects.py) accepts no connection settings or target
+The [drill](../xtask/src/database/projects.rs) accepts no connection settings or target
 database arguments. It creates a temporary cluster with PostgreSQL TCP
 disabled, a private Unix socket and synthetic credentials. The compiled
 servers receive real HTTP requests on loopback. The test runs both workloads
@@ -46,7 +46,7 @@ concurrently and expects these totals.
    exact caps. New pairings still fail while all slots are in use.
 4. With writes paused, the drill exports all of A's events to private JSON
    using `admin.statement`, passing each `next` value as `after` until null.
-   It stops the servers, [backs up](../tools/backup.py) A, creates a fresh
+   It stops the servers, [backs up](../xtask/src/database/mod.rs) A, creates a fresh
    database, reapplies its access rules and imports the archive. The new
    process uses a fresh operator key. Session rows are absent and old keys
    and player tokens fail.

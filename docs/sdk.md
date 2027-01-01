@@ -14,20 +14,20 @@ For Godot 4.8 see the [generated client and two-player scene](godot.md).
 
 The same client accepts `player.profile.get({ owner_id: id })` and `player.call("profile.get", { owner_id: id })`. Both validate the same request and response. Public, player, administrator and dedicated server clients expose their own methods. The SDK stops reading after 4 MiB. A malformed UTF-8 reply is `invalid_response`. If the connection breaks during a write, verify state before retrying.
 
-From a checkout with [the database tools](clients.md), run `python3 -B tools/examples.py --sdk ts` after building. Use `--replay ts` for a repeated save and `--rotation ts` for interrupted storage.
+From a checkout with [the database tools](clients.md), run `cargo xtask examples --sdk ts` after building. Use `--replay ts` for a repeated save and `--rotation ts` for interrupted storage.
 
 ## Guest rooms without PostgreSQL
 
 Run the [complete Node example](../sdk/guest.mjs) on a temporary loopback
-listener with Node 26.8.2 and Python 3.11+. The first command builds the Rust
+listener with Node 26.8.2 and Rust. The first command builds the Rust
 server. The second checks mock failures and replays [the full v1 conversation](../fixtures/v1/room.json)
 on three independent guest connections. The optional last command also waits
 31 seconds to present a genuinely expired ticket.
 
 ```sh
 cargo build --locked
-python3 -B tools/guest.py
-python3 -B tools/guest.py --expired
+cargo xtask guest
+cargo xtask guest --expired
 ```
 
 For an existing local guest server, run the following ES module from the
@@ -164,18 +164,18 @@ Exceptions omit raw responses and underlying network error details.
 
 ## Regenerate and verify
 
-The [generator](../sdk/generate.py) reads all JSON files in `api/` and writes
+The [generator](../xtask/src/generate/mod.rs) reads all JSON files in `api/` and writes
 [operations.ts](../sdk/operations.ts) in deterministic order. It also generates the [Godot models and RPCs](../sdk/operations.gd), [Unity player methods](unity.md) and the Go, Rust and Lua clients.
 The [v1 compatibility gate](compatibility.md) runs before any file is written. After a contract change run
-`python3 -B sdk/generate.py`. Review client scopes and the server error code list
+`cargo xtask generate`. Review client scopes and the server error code list
 when adding public routes or new errors.
 
-Use Python 3.11+, Node 26 and TypeScript 7 for the checks below. The first three
+Use Rust, Node 26 and TypeScript 7 for the checks below. The first three
 check generated files, compile positive and negative type examples without
 emitting JavaScript, and exercise Fetch against a local test server.
 
 ```sh
-python3 -B sdk/generate.py --check
+cargo xtask generate --check
 tsc --project sdk/tsconfig.json
 node --test sdk/test.mjs sdk/compat.mjs
 ```
@@ -197,7 +197,7 @@ mutation on its own. Read [ownership and failure handling](failover.md) and
 
 ```sh
 cargo build --locked
-python3 -B tools/alpha.py sdk
+cargo xtask alpha sdk
 ```
 
 ## Routing a move
@@ -223,7 +223,7 @@ Use `serverClient(port, serverToken)` only in the trusted [dispatcher](dispatch.
 
 ## Resume a guest room
 
-With Node 26, run `python3 -B tools/examples.py --resume ts` after `cargo build --locked`. The [example](../sdk/examples/resume.mts) expects `resume=ok`. Both guests use `openRecoverableGuest(port)` from the guest module. Wait for `joined` before sending `{ op: "say", room, text, seq: guest.nextSequence }`. Read your own echo before the next send.
+With Node 26, run `cargo xtask examples --resume ts` after `cargo build --locked`. The [example](../sdk/examples/resume.mts) expects `resume=ok`. Both guests use `openRecoverableGuest(port)` from the guest module. Wait for `joined` before sending `{ op: "say", room, text, seq: guest.nextSequence }`. Read your own echo before the next send.
 
 On a transport loss use `guest = await guest.resume()`. For a deliberate interruption, first call `await guest.close()`. The replacement restores your ID and reads from the last cursor consumed by `next()`. If `guest.gap` is true, ask the game for a full snapshot. The relay stores only a short history. Compare the pending sequence with `guest.nextSequence` before deciding to resubmit the same command. Use `leave` and wait for `left` to give up the seat.
 
@@ -235,7 +235,7 @@ Run the [Node example](../sdk/examples/arena.mts) from the repository root with 
 
 ```sh
 cargo build --locked
-python3 -B tools/arena_clients.py ts
+cargo xtask arena-clients ts
 ```
 
 Expect `ts + lua worker arena=ok`, followed by both players swapping lanes and playing on both API clocks. The launcher creates and removes its own database.

@@ -105,7 +105,8 @@ const requests = Object.fromEntries(
   methods.map(({ name, schema: { input } }) => [name, { input, values: body(name, input) }])
 );
 const typed = JSON.parse(
-  execFileSync('python3', ['-B', 'sdk.py'], {
+  execFileSync('cargo', ['xtask', 'samples'], {
+    cwd: '..',
     input: JSON.stringify(requests, (_, v) =>
       typeof v === 'symbol' ? { variable: v.description } : v
     ),

@@ -8,9 +8,9 @@
 
 ```sh
 docker pull nginx:1.30.7-alpine
-docker pull python:3.12-alpine
+docker pull rust:1.99-slim-bookworm
 cargo build --locked
-python3 -B tools/edge.py --engine godot
+cargo xtask edge --engine godot
 ```
 
 Вместо `godot` можно указать путь к движку. Скрипт создаст свой удостоверяющий центр, два процесса API и временную базу PostgreSQL. Клиент в отдельном контейнере войдёт в игру, сохранит профиль, создаст комнату и пройдёт гонку через второй прокси. В Docker Desktop клиент подключается к закрытой сети Docker. В Linux временные контейнеры используют локальную сеть хоста и адрес обратной петли.
@@ -24,7 +24,7 @@ python3 -B tools/edge.py --engine godot
 3. Создайте конфигурацию в отдельном каталоге службы. Укажите в `--bind` адрес интерфейса в закрытой сети. Имя файла PID зависит от порта. Разрешите службе создавать его в `/run` или укажите закрытый каталог с правом записи. Пересматривайте список разрешённых путей при обновлении API.
 
 ```sh
-python3 -B tools/gateway.py --bind 127.0.0.1 --listen 8443 --port 7350 \
+cargo xtask gateway --bind 127.0.0.1 --listen 8443 --port 7350 \
   --certs /run/keldryon > "$PWD/game.conf"
 nginx -t -c "$PWD/game.conf"
 nginx -c "$PWD/game.conf"

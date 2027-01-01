@@ -75,6 +75,8 @@ godotenv addons install
 const Client = preload("res://addons/keldryon/operations.gd")
 ```
 
+`preload()` есть в Godot. Скрипт `operations.gd` входит в SDK и лежит рядом с `client.gd`. Создавать эти файлы вручную не нужно.
+
 Начните со [сцены для двух игроков](godot.md). Включать плагин в редакторе не нужно.
 
 ## Unity

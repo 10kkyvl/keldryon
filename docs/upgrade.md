@@ -1,6 +1,6 @@
 # Rehearse an Alpha upgrade and rollback
 
-The optional [upgrade drill](../tools/upgrade.py) runs two different local
+The optional [upgrade drill](../xtask/src/offline/upgrade.rs) runs two different local
 builds against disposable PostgreSQL 16 databases. It exercises the
 [offline release control](byos.md) and the [recovery checks](recovery.md)
 in one cutover. It takes no database, workspace, key or service settings.
@@ -14,7 +14,7 @@ drill signs copies with a temporary key. That signature tests the installer
 and cannot establish where the input came from. The probes execute native
 code with your account's rights.
 
-Use an unprivileged Unix account, Python 3.11+ with SQLite, an executable
+Use an unprivileged Unix account, Rust with SQLite, an executable
 private scratch directory under `/tmp`, the [release prerequisites](releases.md)
 and the [PostgreSQL tools](../CONTRIBUTING.md), including `createdb`, `pg_dump`
 and `pg_restore`. Set `KELDRYON_PG_BIN` to the trusted PostgreSQL 16 binary
@@ -26,7 +26,7 @@ path and run the following commands.
 
 ```sh
 cargo build --locked
-python3 -B tools/upgrade.py "PATH_TO_TRUSTED_PREVIOUS_BINARY"
+cargo xtask upgrade "PATH_TO_TRUSTED_PREVIOUS_BINARY"
 ```
 
 The default source is 0.1.0. For a 0.3.0 input append `--from-version 0.3.0`. For a 0.2.0 input append `--from-version 0.2.0` to the upgrade command.
@@ -46,7 +46,7 @@ the complete ordered migration journal for each version.
    key and enrolls a disposable workspace. It installs the selected source and migrates
    a fresh database through version 8, 10 or 15. Two synthetic players save a profile
    and private object, finish a match and play one move of a second match.
-   The game stops before the owner-only [backup](../tools/backup.py).
+   The game stops before the owner-only [backup](../xtask/src/database/mod.rs).
 2. The first restored copy becomes the fallback. The old binary checks it
    before cutover. Each restore starts without sessions. Both original
    tokens receive HTTP 401 and the players sign in again. The drill signs
@@ -55,13 +55,13 @@ the complete ordered migration journal for each version.
    A separate failure test inserts an unknown journal version into a third
    disposable copy. Migration fails and leaves neither the new journal
    entries nor any new tables on that copy.
-4. The clean second copy migrates through version 20. The drill checks
+4. The clean second copy migrates through version 25. The drill checks
    account identities, versions, private access, the first reward and the
    pending turn. It calls the `match.route` RPC, updates the private
    object and completes the match for a second reward. The first-win item
    is backfilled once and stays unique across both wins.
 5. The game stops. The installer selects the original version again and the drill revokes
-   control access. The old binary refuses the version 20 database, then
+   control access. The old binary refuses the version 25 database, then
    runs directly on the fallback. It sees the old object, pending turn and
    one reward. The upgraded database still has both rewards.
 
@@ -111,11 +111,11 @@ Keep the source backup and matching binary. [0021](../migrations/0021_assignment
 
 ## Update one worker on an unchanged schema
 
-Run the [local rehearsal](../tools/node_upgrade.py) from the project root with the PostgreSQL 16 and signing tools above. It uses two local worker processes and a disposable database. It signs the current build under two labels. Use the separate cross-version drill above to check different binaries.
+Run the [local rehearsal](../xtask/src/offline/node_upgrade.rs) from the project root with the PostgreSQL 16 and signing tools above. It uses two local worker processes and a disposable database. It signs the current build under two labels. Use the separate cross-version drill above to check different binaries.
 
 ```sh
 cargo build --locked
-python3 -B tools/node_upgrade.py
+cargo xtask node-upgrade
 ```
 
 Expect `Two-worker healthy OK`, `Two-worker interrupted OK` and `Two-worker rollback OK`. The following steps keep the peer serving players.
@@ -135,7 +135,7 @@ Use a full, trusted Git checkout containing commit `8acfe5ec51d78aba2a6c333a7820
 
 ```sh
 cargo build --locked
-python3 -B tools/upgrade.py --candidate --engine godot --report /tmp/upgrade.json
+cargo xtask upgrade --candidate --engine godot --report /tmp/upgrade.json
 ```
 
 The previous source and current preview both identify as 0.4.0. Two separate signed installations keep that label. The check compares binary hashes and exact migration journals, injects a failed migration, reads old data and checks five profile writes from the older SDKs. Only the upgraded database should contain those writes. An absent build or identical binaries cannot pass. The local report identifies the source archive, both binaries, schemas and rollback boundary. A live download from a published release remains a separate check.

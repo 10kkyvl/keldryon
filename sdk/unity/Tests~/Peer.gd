@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Client = preload("res://operations.gd")
+const Client = preload("res://addons/keldryon/operations.gd")
 var port := OS.get_environment("PORT").to_int()
 
 

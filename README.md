@@ -10,7 +10,7 @@ Try the [same program in five languages](https://10kkyvl.github.io/keldryon/docs
 
 ## First room
 
-Install Git and stable Rust with Cargo (tested with 1.99.1). The demo and `cargo test --locked` need no database or Python. The full check uses Python 3.11+ to run several tools and read Cargo manifests.
+Install Git and stable Rust with Cargo (tested with 1.99.1). The demo and `cargo test --locked` need no database. The repository includes a separate Rust tool for integration checks, SDK generation and release packaging. Run `cargo xtask help` from the checkout for the command list.
 
 ```sh
 git clone https://github.com/10kkyvl/keldryon.git
@@ -32,15 +32,15 @@ cargo run --locked -- demo 30
 
 The optional count accepts 1–100. Each sample times one A-to-B delivery including A's echo. The total also covers guest setup, controls and teardown. This measures a local debug run with a co-located client.
 
-To try a [real-time game](docs/arena.md) on Linux or macOS, run `python3 -B tools/arena.py` with Python 3.11+ after the demo. Two WebSocket clients race in a separate server process and check the result.
+To try a [real-time game](docs/arena.md) on Linux or macOS, run `cargo xtask arena` after the demo. Two WebSocket clients race in a separate server process and check the result.
 
-To try [two guests and a complete game](docs/install.md) using only the Go SDK, run `python3 -B tools/first_game.py` with Go 1.26, Python 3.11+, PostgreSQL 16 tools and Rust. It creates a temporary database, verifies one reward and removes the cluster.
+To try [two guests and a complete game](docs/install.md) using only the Go SDK, run `cargo xtask first-game` with Go 1.26, PostgreSQL 16 tools and Rust. It creates a temporary database, verifies one reward and removes the cluster.
 
 ## Troubleshoot startup
 
 Run `cargo run --locked -- doctor` before starting a server. A guest setup needs no database. With `KELDRYON_DATABASE_URL` set, the check reads the schema and active game versions without migrating or claiming a worker slot. If the port is busy, try `KELDRYON_PORT=0 cargo run --locked -- doctor`. For a missing migration, back up first and [test the upgrade](docs/upgrade.md) on a copy. An unexpected schema requires the matching binary.
 
-From a source checkout, `python3 -B tools/doctor.py` also checks Cargo and Rust versions and tells you if the debug executable is missing.
+From a source checkout, `cargo xtask doctor` also checks Cargo and Rust versions and tells you if the debug executable is missing.
 
 ## Keep a server running
 
@@ -79,7 +79,7 @@ For a self-cleaning trial, install PostgreSQL 16 tools as described in [Contribu
 
 ```sh
 cargo build --locked
-python3 tools/alpha.py
+cargo xtask alpha
 ```
 
 The trial includes [studio sign-in and recoverable secret changes](docs/auth.md), regional pairing and a real worker with two clients. In a separate game, two players become friends, form a group, chat and play [Twelve Sparks](docs/game.md). The server restarts mid-game with administration disabled. The players resume and the winner receives one reward. The test removes the local cluster on exit.
@@ -108,16 +108,16 @@ The PostgreSQL API includes 126 operations. The following drills use only dispos
 
 | Run from the project root | Expected outcome |
 | --- | --- |
-| `python3 -B tools/arena.py` | Two WebSocket clients run a [standalone race](docs/arena.md) without PostgreSQL. The `keldryon arena` command reads one assignment from stdin |
-| `python3 -B tools/cluster.py` | [Local workers](docs/cluster.md) compete for the last slot, drain and recover |
-| `python3 -B tools/match_cost.py` | [Dedicated server handoff](docs/dispatch.md), delivery counts and a single award on replay |
-| `python3 tools/byos.py --test` | [Local control](docs/byos.md) accepts an approved signed release, rejects replay, rolls back and revokes access |
-| `python3 tools/recovery.py` | [A new cluster](docs/recovery.md) resumes the game with new sessions and the admin API disabled |
-| `python3 tools/failover.py` | [Two instances](docs/failover.md) recover when a process stops or loses database connectivity before a write or after commit |
-| `python3 -B tools/match_recovery.py` | [Recover a counter game](docs/recovery.md) from a checkpoint and up to three commands. Check damage, a retired revision and a single award |
-| `python3 -B tools/admission.py` | Check admission on two workers, a separate game and a temporary database lock |
-| `python3 tools/alpha.py budget` | [Monthly limits](docs/budget.md) reject overbooking without ending an active match |
-| `python3 tools/projects.py` | [Two projects](docs/projects.md) have separate credentials, capacity and recoverable statements |
+| `cargo xtask arena` | Two WebSocket clients run a [standalone race](docs/arena.md) without PostgreSQL. The `keldryon arena` command reads one assignment from stdin |
+| `cargo xtask cluster` | [Local workers](docs/cluster.md) compete for the last slot, drain and recover |
+| `cargo xtask match-cost` | [Dedicated server handoff](docs/dispatch.md), delivery counts and a single award on replay |
+| `cargo xtask byos --test` | [Local control](docs/byos.md) accepts an approved signed release, rejects replay, rolls back and revokes access |
+| `cargo xtask recovery` | [A new cluster](docs/recovery.md) resumes the game with new sessions and the admin API disabled |
+| `cargo xtask failover` | [Two instances](docs/failover.md) recover when a process stops or loses database connectivity before a write or after commit |
+| `cargo xtask match-recovery` | [Recover a counter game](docs/recovery.md) from a checkpoint and up to three commands. Check damage, a retired revision and a single award |
+| `cargo xtask admission` | Check admission on two workers, a separate game and a temporary database lock |
+| `cargo xtask alpha budget` | [Monthly limits](docs/budget.md) reject overbooking without ending an active match |
+| `cargo xtask projects` | [Two projects](docs/projects.md) have separate credentials, capacity and recoverable statements |
 
 See [offline installation](docs/releases.md) for the operator commands, [cross-version rollback](docs/upgrade.md) for a rehearsal with two trusted builds and [multi-process latency](docs/multiload.md) for the release benchmark. The budget uses example resource prices and applies real match admission limits. No infrastructure is purchased or provisioned.
 
@@ -125,7 +125,7 @@ See [offline installation](docs/releases.md) for the operator commands, [cross-v
 
 Redeem the guest ticket within 30 seconds. An open session ends after 60 seconds of inactivity or at the 15-minute limit, whichever comes first. Activity and changing rooms cannot extend that limit. In v1, obtain a new ticket and rejoin with a new identity to continue.
 
-For brief interruptions, [opt in to room v2](docs/protocol.md) on both clients. Reclaim the same seat within 15 seconds and before the original session ends. The five WebSocket clients expose replay and an explicit history gap. From a checkout with the binary built, run `python3 -B tools/examples.py --resume ts` with Node 26. Replace `ts` with `go`, `rust`, `lua` or `godot` for [the other SDKs](docs/clients.md). Guest recovery needs no database. The standalone Arena race ends if a seat disconnects. Use [API-hosted Arena](docs/arena.md) for checkpoints and authenticated rejoining. [Private lobby sockets](docs/lobby.md) use `/lobby` with a live account session. To recover a lost worker assignment see [dispatcher recovery](docs/dispatch.md).
+For brief interruptions, [opt in to room v2](docs/protocol.md) on both clients. Reclaim the same seat within 15 seconds and before the original session ends. The five WebSocket clients expose replay and an explicit history gap. From a checkout with the binary built, run `cargo xtask examples --resume ts` with Node 26. Replace `ts` with `go`, `rust`, `lua` or `godot` for [the other SDKs](docs/clients.md). Guest recovery needs no database. The standalone Arena race ends if a seat disconnects. Use [API-hosted Arena](docs/arena.md) for checkpoints and authenticated rejoining. [Private lobby sockets](docs/lobby.md) use `/lobby` with a live account session. To recover a lost worker assignment see [dispatcher recovery](docs/dispatch.md).
 
 Local development only. HTTP, WebSocket and the database connection use plaintext. Keep the whole environment private. Anyone with a room code and a guest ticket can join while space remains. Restart drops guest rooms. Accounts, sessions and game data survive in the configured database. Keep different games in separate databases with different roles and operator keys. There is no shared-schema tenant isolation, email recovery or hosted service. Never expose this listener publicly.
 
@@ -139,10 +139,10 @@ See the [server dependency notices](THIRD_PARTY_LICENSES.txt) and [website credi
 
 ## Verify
 
-With Python 3.11+, Git, curl, rustfmt and Clippy on Linux or macOS run
+With the [build prerequisites](CONTRIBUTING.md), Git, curl, rustfmt and Clippy on Linux or macOS run
 
 ```sh
-python3 tools/check.py
+cargo xtask check
 ```
 
-The suite includes the [v1 fixtures](fixtures/v1/room.json). Use `cargo test --locked fixtures` to replay them on their own. CI also runs the [migration check](CONTRIBUTING.md) with `python3 tools/postgres.py`. The migration and persistent API checks require local PostgreSQL tools. The guest demo works independently.
+The suite includes the [v1 fixtures](fixtures/v1/room.json). Use `cargo test --locked fixtures` to replay them on their own. CI also runs the [migration check](CONTRIBUTING.md) with `cargo xtask postgres`. The migration and persistent API checks require local PostgreSQL tools. The guest demo works independently.

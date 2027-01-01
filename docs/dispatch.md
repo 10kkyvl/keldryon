@@ -4,14 +4,14 @@ Use the [RPC contracts](../api/dispatch.json), [two-seat worker](arena.md) and a
 
 ```sh
 cargo build --locked
-python3 -B tools/match_cost.py
+cargo xtask match-cost
 ```
 
-The [integration example](../tools/scenarios/dispatch.py) runs the actual worker and two WebSocket clients. The dispatcher and both clients share a test harness. A studio should keep these responsibilities separate.
+The [integration example](../xtask/src/clients/arena/dispatch.rs) runs the actual worker and two WebSocket clients. The dispatcher and both clients share a test harness. A studio should keep these responsibilities separate.
 
 Before launch, the project owner calls `admin.grant` with `{"role":"dispatcher"}`.
 Pass only the returned token to the dispatcher as its bearer for `admin.allocate`,
-`admin.assign` and `admin.assignment`. The [two-project drill](../tools/incidents.py)
+`admin.assign` and `admin.assignment`. The [two-project drill](../xtask/src/database/incidents.rs)
 runs assignment, studio sign-in and independent rotation with synthetic players.
 
 ## Form a pair
@@ -41,4 +41,4 @@ Before starting a worker, store its match ID, logical server and a fresh `server
 3. Serialize worker launches by match ID in the dispatcher. Check whether the process is already running before starting one. A repeated receipt grants no additional start. If launch fails, set `action` to `cancel`. A successful cancellation returns `cancelled`, clears the tickets, expires the match and releases capacity once. Cancel and start are mutually exclusive. Cancellation can be repeated while the dispatch record exists.
 4. For `started`, use the running worker. For `finished`, read the result. If the state is `expired` or `unavailable`, do not start a new worker for that ID. An unavailable record could belong to API-hosted Arena or a lost temporary dispatch. Check the original game mode and deadline.
 
-The legacy `admin.allocate` allows inspection and cancellation but cannot recover its original token. A matching terminal report can still be retried during the one-hour retention window. Run `python3 -B tools/assignment.py` to interrupt the database link before the write and after commit, then restart the dispatcher and race a cancellation against a start.
+The legacy `admin.allocate` allows inspection and cancellation but cannot recover its original token. A matching terminal report can still be retried during the one-hour retention window. Run `cargo xtask assignment` to interrupt the database link before the write and after commit, then restart the dispatcher and race a cancellation against a start.

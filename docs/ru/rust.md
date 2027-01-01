@@ -12,7 +12,7 @@ cargo add --path ../keldryon/sdk/rust
 
 ## Загрузка профиля
 
-В корне Keldryon выполните `cargo build --locked` и `python3 -B tools/examples.py --sdk rust` с [утилитами базы данных](clients.md). При успехе появится `rust level=1`. После `PublicClient::new(port)?.auth_login(...)` передайте данные игрока в функцию чтения.
+В корне Keldryon выполните `cargo build --locked` и `cargo xtask examples --sdk rust` с [утилитами базы данных](clients.md). При успехе появится `rust level=1`. После `PublicClient::new(port)?.auth_login(...)` передайте данные игрока в функцию чтения.
 
 ```rust
 use keldryon_sdk::*;
@@ -27,13 +27,13 @@ fn load(port: u16, account: &AuthLoginOutput) -> Result<ProfileGetOutput, Error>
 
 ## Вход в гостевую комнату
 
-Запустите `python3 -B tools/examples.py --guest rust` без PostgreSQL. Ожидайте `rust guest=ok`. Откройте соединение через `Guest::connect(port)?`, отправьте `GuestCommand::Create` и прочитайте `GuestEvent` через `recv()`. На подключение даётся шесть секунд, на событие — 65 секунд. Если ограничить ожидание через `recv_timeout`, по истечении срока сокет закроется. Подключитесь снова и войдите в комнату с новым номером.
+Запустите `cargo xtask examples --guest rust` без PostgreSQL. Ожидайте `rust guest=ok`. Откройте соединение через `Guest::connect(port)?`, отправьте `GuestCommand::Create` и прочитайте `GuestEvent` через `recv()`. На подключение даётся шесть секунд, на событие — 65 секунд. Если ограничить ожидание через `recv_timeout`, по истечении срока сокет закроется. Подключитесь снова и войдите в комнату с новым номером.
 
 При [смене секрета](auth.md) атомарно сохраняйте каждый результат `Credentials`. Если осталась промежуточная запись `Credentials::Pending`, передайте её в `resume_rotation`. В [примере](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/rotation.rs) последняя запись прерывается для проверки восстановления.
 
 ## Вернуться в гостевую комнату после обрыва
 
-После сборки сервера запустите из корня проекта `python3 -B tools/examples.py --resume rust`. Ожидайте `rust resume=ok`. [Пример с двумя клиентами](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/resume.rs) работает без PostgreSQL.
+После сборки сервера запустите из корня проекта `cargo xtask examples --resume rust`. Ожидайте `rust resume=ok`. [Пример с двумя клиентами](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/resume.rs) работает без PostgreSQL.
 
 1. Подключите обоих гостей через `ResumableGuest::connect(port)?`. Отправьте `ResumableCommand::Create` или `Join` и прочитайте `ResumableEvent::Joined` через `recv()?`. В поле `seq` команды `ResumableCommand::Say` сначала передайте полученное значение `next` (1). Увеличивайте номер после получения своего сообщения от сервера. Повтор номера вернёт `ResumableRejection::InvalidSequence`.
 2. После обрыва вызовите `resume()?` на том же объекте в течение 15 секунд. Клиент сам хранит одноразовый ключ и обращается к прежнему процессу. При `still_connected` дождитесь закрытия старого сокета и повторите попытку. При `invalid_resume` откройте нового гостя и войдите заново, если комната ещё существует.
@@ -42,7 +42,7 @@ fn load(port: u16, account: &AuthLoginOutput) -> Result<ProfileGetOutput, Error>
 
 ## Как пройти гонку Arena
 
-Для [примера Rust](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/arena.rs) нужны Node 26 для соперника и [утилиты PostgreSQL 16](clients.md). Из корня репозитория после `cargo build --locked` запустите `python3 -B tools/arena_clients.py rust`. После строки `rust + ts worker arena=ok` сценарий поменяет игроков местами, проверит оба режима времени на API и удалит временную базу.
+Для [примера Rust](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/arena.rs) нужны Node 26 для соперника и [утилиты PostgreSQL 16](clients.md). Из корня репозитория после `cargo build --locked` запустите `cargo xtask arena-clients rust`. После строки `rust + ts worker arena=ok` сценарий поменяет игроков местами, проверит оба режима времени на API и удалит временную базу.
 
 После [выделения сервера](dispatch.md) передайте ответ `player.arena_ticket` и доверенную таблицу локальных портов `HashMap<String, u16>` в `Arena::connect(match_id, &ticket, &ports)?`. Прочитайте `arena.recv()?`, отправьте `arena.send(true)?` и читайте до `terminal`. Победитель указан в `winner_id`. После записи результата сверьте его через `player.match_get`.
 

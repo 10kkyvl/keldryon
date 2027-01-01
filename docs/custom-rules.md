@@ -4,11 +4,11 @@ Build [Beacons](../examples/custom-rules/game.rs) as a separate server executabl
 
 ## Try a full match
 
-From the Keldryon root, use stable Rust, Python 3.11+ and the [PostgreSQL 16 tools](../CONTRIBUTING.md). The first build caches the Rust dependencies. The [check](../tools/custom_rules.py) creates a fresh Cargo project, builds it offline, plays over loopback HTTP and removes the project and its disposable database on exit.
+From the Keldryon root, use stable Rust and the [PostgreSQL 16 tools](../CONTRIBUTING.md). The first build caches the Rust dependencies. The [check](../xtask/src/clients/team/custom.rs) creates a fresh Cargo project, builds it offline, plays over loopback HTTP and removes the project and its disposable database on exit.
 
 ```sh
 cargo build --locked
-python3 -B tools/custom_rules.py
+cargo xtask custom-rules
 ```
 
 Expect `Custom rules OK: 3v3, 4v4, restart, limits, failures and one result`. The check sends a winning command twice concurrently. After a restart each winner has ten coins and each opponent has zero. A separate four-a-side test executable exercises failure and size limits.
@@ -18,7 +18,7 @@ Expect `Custom rules OK: 3v3, 4v4, restart, limits, failures and one result`. Th
 The following commands create a new sibling directory, `../beacons`, and run the guest demo without PostgreSQL. An existing directory is left untouched.
 
 ```sh
-python3 -B tools/custom_rules.py --create ../beacons &&
+cargo xtask custom-rules --create ../beacons &&
 cd ../beacons &&
 cargo build --offline &&
 cargo run --locked -- demo

@@ -1,6 +1,6 @@
 # Match latency across two local servers
 
-[Run the benchmark](../tools/multiload.py) from the project root with the
+[Run the benchmark](../xtask/src/database/load/multiload.rs) from the project root with the
 [PostgreSQL 16 tools](../CONTRIBUTING.md#disposable-postgresql-check), including
 `createdb`, and the locked Cargo dependencies available locally. For a specific
 installation, set `KELDRYON_PG_BIN` to its binary directory. Rebuild after
@@ -8,7 +8,7 @@ changing the server or migrations.
 
 ```sh
 cargo build --offline --locked --release --jobs 2
-python3 -B tools/multiload.py
+cargo xtask multiload
 ```
 
 Each of three trials starts a fresh disposable PostgreSQL cluster on a private
@@ -35,7 +35,7 @@ snapshot from the other process.
 | Recovery | 2 | 48 | 576 | 576 |
 
 A sample starts immediately before a single HTTP call and ends after response
-validation. It includes Python JSON encoding, a fresh TCP connection, database
+validation. It includes client-side JSON encoding, a fresh TCP connection, database
 work, JSON decoding, schema checks and game assertions. Phase elapsed time
 also includes thread setup, matchmaking, ready checks, route checks and
 synchronization. Cluster startup and registration precede the phases.
@@ -73,7 +73,7 @@ workload only. They do not establish production capacity, sustained throughput,
 wide-area latency or recovery time after a server failure.
 
 A repeat after adding the idle transaction timeout used the same phases and
-sample counts with the [portable release build](../tools/portable.py).
+sample counts with the [portable release build](../xtask/src/privacy.rs).
 All 10,368 measured requests passed again. Maximum p99 across the nine
 measured phases was 9.162 ms for moves and 1.975 ms for reads. Treat the two
 runs as separate observations. They do not isolate the cost of the timeout.
@@ -81,19 +81,19 @@ The [failure drill](failover.md) measures time to recover separately.
 
 ## Run 32 API-hosted Arena matches together
 
-Use the same prerequisites as above, plus Python 3.11+ and `ps` on macOS or Linux.
-Run [the Arena check](../tools/arena_load.py) from the repository root.
+Use the same prerequisites as above, plus `ps` on macOS or Linux.
+Run [the Arena check](../xtask/src/database/load/arena.rs) from the repository root.
 
 ```sh
 cargo build --offline --locked --release --jobs 2
-python3 -B tools/arena_load.py
+cargo xtask arena-load
 ```
 
 For a quick functional check with four matches and no warmup, use the debug build.
 
 ```sh
 cargo build --locked
-python3 -B tools/arena_load.py --smoke
+cargo xtask arena-load --smoke
 ```
 
 Expect `Arena load OK, both seats and all awards verified`. Each invocation removes
@@ -175,13 +175,13 @@ sustained player capacity or fixed-clock timing.
 
 ## Compare waiting times for two-player parties
 
-Run the [queue simulator](../tools/matchmaking.py) from the repository root
-with Python 3.11+ and the PostgreSQL 16 tools. It compares the two [team
+Run the [queue simulator](../xtask/src/database/matchmaking.rs) from the repository root
+with Rust and the PostgreSQL 16 tools. It compares the two [team
 queues](team-game.md) and checks a small example on a local server.
 
 ```sh
 cargo build --locked
-python3 -B tools/matchmaking.py
+cargo xtask matchmaking
 ```
 
 Expect `Matchmaking OK, repeatable stream and both hand traces verified on PostgreSQL`.

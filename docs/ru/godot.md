@@ -4,31 +4,33 @@
 
 Для отдельного проекта см. [установку SDK из GitHub](packages.md). Ниже показана работа с исходниками.
 
-Для проверки нужны стандартная сборка Godot 4.8 stable, Python 3.11+ и утилиты PostgreSQL 16. Поддерживается также 4.7.2. В папке Keldryon выполните
+Для проверки нужны стандартная сборка Godot 4.8 stable, Rust и утилиты PostgreSQL 16. Поддерживается также 4.7.2. В папке Keldryon выполните
 
 ```sh
 cargo build --locked
-python3 -B tools/godot.py --require-engine
+cargo xtask godot --require-engine
 ```
 
 Если команда `godot` не найдена, укажите путь к исполняемому файлу. На macOS он находится внутри пакета приложения. Например, если движок остался в загрузках
 
 ```sh
-python3 -B tools/godot.py --require-engine --engine "$HOME/Downloads/Godot 4.8.app/Contents/MacOS/Godot"
+cargo xtask godot --require-engine --engine "$HOME/Downloads/Godot 4.8.app/Contents/MacOS/Godot"
 ```
 
 ## Что произойдёт
 
-По умолчанию [сценарий](../../tools/godot.py) работает без окон. Добавьте `--show`, чтобы увидеть игру. Без `--require-engine` отсутствие движка означает пропуск сцены. Проверка сгенерированных файлов при этом всё равно выполнится.
+По умолчанию [сценарий](../../xtask/src/clients/godot.rs) работает без окон. Добавьте `--show`, чтобы увидеть игру. Без `--require-engine` отсутствие движка означает пропуск сцены. Проверка сгенерированных файлов при этом всё равно выполнится.
 
 Сценарий создаст временную базу, запустит сервер и подготовит [сцену](../../examples/godot/pair.tscn). Два игрока получат данные входа через стандартный ввод, зайдут в лобби по приглашению и подтвердят матч. После повторного входа второй игрок попробует ход с устаревшей версией. Ответ 409 оставит игру без изменений. В конце оба клиента должны увидеть тот же результат, что и сервер. После перезапуска у победителя останется одна награда.
 
 ## Подключение в своей игре
 
-Скопируйте [client.gd](../../sdk/client.gd) и [operations.gd](../../sdk/operations.gd) в одну папку. Для каждой роли заведите свой узел. Добавьте его в дерево сцены до первого вызова. В примере уже есть токен игрока.
+[Установите SDK для Godot](packages.md#godot) рядом с `project.godot`. Функция `preload()` встроена в Godot. Файлы [operations.gd](../../addons/keldryon/operations.gd) и [client.gd](../../addons/keldryon/client.gd) уже лежат в пакете Keldryon в папке `addons/keldryon/`. Писать или генерировать их не нужно. Если Godot не находит файл, проверьте, не получилась ли при распаковке двойная папка `addons/addons/`.
+
+Для каждой роли заведите свой узел. Добавьте его в дерево сцены до первого вызова. В примере уже есть токен игрока.
 
 ```gdscript
-const Client = preload("res://operations.gd")
+const Client = preload("res://addons/keldryon/operations.gd")
 
 func read_match(port: int, token: String, match_id: int) -> void:
     var player = Client.new(port, "player", token)
@@ -46,7 +48,7 @@ func read_match(port: int, token: String, match_id: int) -> void:
 
 ## Гостевые комнаты и восстановление доступа
 
-Скопируйте `sdk/guest.gd` в проект и добавьте экземпляр дочерним узлом. На [странице примеров](clients.md) выберите WebSocket. Из корня проекта после сборки запустите `python3 -B tools/examples.py --guest godot`. Сценарий подключит двух игроков, проверит доставку, выход и повторный вход. Для подключения нужна нативная сборка. Экспорт в браузер не позволяет передать нужный заголовок.
+Скрипт `res://addons/keldryon/guest.gd` входит в дополнение. Добавьте его экземпляр дочерним узлом. На [странице примеров](clients.md) выберите WebSocket. Из корня проекта после сборки запустите `cargo xtask examples --guest godot`. Сценарий подключит двух игроков, проверит доставку, выход и повторный вход. Для подключения нужна нативная сборка. Экспорт в браузер не позволяет передать нужный заголовок.
 
 Вызовите `await guest.open(port)`, затем `guest.create()` и `await guest.next()`. Проверьте код отправки и событие, прежде чем читать код комнаты. На подключение даётся шесть секунд, на ожидание события — 65 секунд. Закройте соединение перед новым подключением. В комнату нужно войти заново.
 
@@ -54,13 +56,13 @@ func read_match(port: int, token: String, match_id: int) -> void:
 
 ## Как вернуть соединение в нативной игре
 
-После сборки сервера запустите `python3 -B tools/examples.py --resume godot --engine godot`. В [примере](../../sdk/examples/resume.gd) оба узла выбирают v2 через `await guest.open(port, true)`. После входа в комнату отправьте `guest.say(guest.room, text, guest.next_sequence)` и дождитесь эха через `await guest.next()`.
+После сборки сервера запустите `cargo xtask examples --resume godot --engine godot`. В [примере](../../sdk/examples/resume.gd) оба узла выбирают v2 через `await guest.open(port, true)`. После входа в комнату отправьте `guest.say(guest.room, text, guest.next_sequence)` и дождитесь эха через `await guest.next()`.
 
 При ошибке связи вызовите `await guest.resume()` на том же узле. Для управляемой паузы сначала выполните `guest.disconnect_for_resume()`. Если `guest.gap` равно `true`, запросите полное состояние у игры. Подтверждение `left` освобождает место. Метод `close()` удаляет локальный ключ возврата. При отказе на этапе подключения клиент через WebSocketPeer не различает коды HTTP. Обработайте ошибку связи и ограничьте повторы [сроком резерва](protocol.md).
 
 ## Как пройти гонку Arena
 
-Для [нативного примера](../../sdk/examples/arena.gd) нужны Godot 4.8, Node 26 для соперника и [утилиты PostgreSQL 16](clients.md). Из корня репозитория после `cargo build --locked` запустите `python3 -B tools/arena_clients.py godot --engine godot`. Последний аргумент можно заменить путём к движку. После строки `godot + ts worker arena=ok` сценарий поменяет игроков местами, проверит оба режима времени на API и удалит временную базу.
+Для [нативного примера](../../sdk/examples/arena.gd) нужны Godot 4.8, Node 26 для соперника и [утилиты PostgreSQL 16](clients.md). Из корня репозитория после `cargo build --locked` запустите `cargo xtask arena-clients godot --engine godot`. Последний аргумент можно заменить путём к движку. После строки `godot + ts worker arena=ok` сценарий поменяет игроков местами, проверит оба режима времени на API и удалит временную базу.
 
 Добавьте экземпляр `arena.gd` рядом с узлом игрока. После [выделения сервера](dispatch.md) передайте ответ `rpc_arena_ticket` в `await arena.open(id, seat.data, ports)`. В словаре укажите доверенные имена и локальные порты. Прочитайте `await arena.next()`, отправьте `arena.send(true)` и читайте до `terminal`. Победитель указан в `winner_id`. После записи результата сверьте его через `rpc_match_get`.
 

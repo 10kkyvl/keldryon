@@ -10,16 +10,16 @@
 
 Вызовы `player.profile.get({ owner_id: id })` и `player.call("profile.get", { owner_id: id })` выполняют один запрос с одинаковой проверкой данных. У каждой роли свой набор методов. Клиент читает не более 4 МиБ ответа. При повреждённой кодировке UTF-8 вернётся `invalid_response`. Если соединение оборвалось во время записи, сначала прочитайте состояние.
 
-После сборки с [утилитами базы](clients.md) выполните `python3 -B tools/examples.py --sdk ts`. Для повторного сохранения используйте `--replay ts`, для восстановления при сбое записи секрета — `--rotation ts`.
+После сборки с [утилитами базы](clients.md) выполните `cargo xtask examples --sdk ts`. Для повторного сохранения используйте `--replay ts`, для восстановления при сбое записи секрета — `--rotation ts`.
 
 ## Гость без PostgreSQL
 
-Проверьте готовый пример на временном сервере. Для сценария нужен Python 3.11+.
+Проверьте готовый пример на временном сервере. Для сценария нужен Rust.
 
 ```sh
 cargo build --locked
-python3 -B tools/guest.py
-python3 -B tools/guest.py --expired
+cargo xtask guest
+cargo xtask guest --expired
 ```
 
 Для своего процесса подставьте его порт. Создайте комнату, передайте второму гостю полученный код и закройте оба соединения после обмена.
@@ -99,16 +99,16 @@ async function readProfile(port: number, name: string, secret: string) {
 ## Обновление SDK
 
 ```sh
-python3 -B sdk/generate.py --check
+cargo xtask generate --check
 tsc --project sdk/tsconfig.json
 node --test sdk/test.mjs sdk/compat.mjs
 ```
 
-Проверка [совместимости](compatibility.md) предшествует записи файлов. После преднамеренного изменения схем запустите `python3 sdk/generate.py`. Для интеграции с двумя серверами нужны утилиты PostgreSQL 16.
+Проверка [совместимости](compatibility.md) предшествует записи файлов. После преднамеренного изменения схем запустите `cargo xtask generate`. Для интеграции с двумя серверами нужны утилиты PostgreSQL 16.
 
 ```sh
 cargo build --locked
-python3 -B tools/alpha.py sdk
+cargo xtask alpha sdk
 ```
 
 ## Ход на другом сервере
@@ -128,7 +128,7 @@ const { snapshot, source } = await routedMove(nodes, firstId, token, {
 
 ## Как вернуть место в комнате
 
-С Node 26 после `cargo build --locked` запустите `python3 -B tools/examples.py --resume ts`. Ожидайте `resume=ok`. В [примере](../../sdk/examples/resume.mts) оба клиента используют `openRecoverableGuest(port)` из модуля гостевых комнат. Дождитесь `joined` и отправьте `{ op: "say", room, text, seq: guest.nextSequence }`. Перед следующей отправкой дождитесь собственного сообщения.
+С Node 26 после `cargo build --locked` запустите `cargo xtask examples --resume ts`. Ожидайте `resume=ok`. В [примере](../../sdk/examples/resume.mts) оба клиента используют `openRecoverableGuest(port)` из модуля гостевых комнат. Дождитесь `joined` и отправьте `{ op: "say", room, text, seq: guest.nextSequence }`. Перед следующей отправкой дождитесь собственного сообщения.
 
 При обрыве выполните `guest = await guest.resume()`. Для намеренной паузы сначала вызовите `await guest.close()`. Новый клиент сохранит номер игрока и продолжит с последнего события, полученного через `next()`. Если `guest.gap` равно `true`, запросите у игры полное состояние. В комнате хранится только короткая история. Перед повтором той же команды сопоставьте её номер с `guest.nextSequence`. Для окончательного выхода отправьте `leave` и дождитесь `left`.
 
@@ -140,7 +140,7 @@ const { snapshot, source } = await routedMove(nodes, firstId, token, {
 
 ```sh
 cargo build --locked
-python3 -B tools/arena_clients.py ts
+cargo xtask arena-clients ts
 ```
 
 После `ts + lua worker arena=ok` игроки поменяются дорожками и проверят оба режима времени на API. Сценарий сам создаст и удалит временную базу.

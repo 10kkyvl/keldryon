@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Client = preload("res://operations.gd")
-const Rotation = preload("res://rotation.gd")
+const Client = preload("res://addons/keldryon/operations.gd")
+const Rotation = preload("res://addons/keldryon/rotation.gd")
 var stored := {}
 
 

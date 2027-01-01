@@ -175,13 +175,13 @@ For rollback, stop writes and restore the compatible pre-migration backup with
 its server version. This discards subsequent changes. Preserve a separate
 backup of the current state first.
 
-Build with `cargo build --locked`, then run `python3 tools/alpha.py data`
+Build with `cargo build --locked`, then run `cargo xtask alpha data`
 with local PostgreSQL tools for the
-[synthetic scenario](../tools/scenarios/data.py). It checks competing sessions,
+[synthetic scenario](../xtask/src/alpha/data.rs). It checks competing sessions,
 stale writes after recreation, access control, visibility changes, pagination
 and concurrent creation at the quota. It also races reversed batch orders
 and interrupts a client after the first response byte, then checks the save
-and receipt after restart. Run `python3 tools/alpha.py sdk` for the
+and receipt after restart. Run `cargo xtask alpha sdk` for the
 [SDK snapshot and replay checks](../sdk/objects.mjs).
 To check profile restart persistence, save a
 profile and its version, restart the game server on the same disposable
@@ -189,20 +189,20 @@ database, sign in again and compare the complete `profile.get` response.
 
 ## Export one player and preview cleanup
 
-The [owner tool](../tools/player_data.py) reads one synthetic account on a trusted local [Compose installation](operations.md) with schema 25. Use Python 3.11+ on Unix, the original Compose project settings and the same exported `APP_DB`. The default database is `keldryon`. Keep the database container running. Confirm the account ID with the owner before proceeding. This tool has database access and belongs outside the game client.
+The [owner tool](../xtask/src/database/player.rs) reads one synthetic account on a trusted local [Compose installation](operations.md) with schema 25. Use Rust on Unix, the original Compose project settings and the same exported `APP_DB`. The default database is `keldryon`. Keep the database container running. Confirm the account ID with the owner before proceeding. This tool has database access and belongs outside the game client.
 
 From the project root set `player` to the numeric account ID and `private_dir` to an existing owner-only directory (0700) outside the checkout. Preview prints counts and decisions without changing the database.
 
 ```sh
-python3 -B tools/player_data.py preview "$player"
+cargo xtask player-data preview "$player"
 ```
 
 Export creates a new private file (0600) and prints its SHA-256 digest. Choose a fresh path each time. Keep the digest separately in a trusted location. Verification works offline.
 
 ```sh
 archive="$private_dir/player.jsonl"
-checksum="$(python3 -B tools/player_data.py export "$player" "$archive")" &&
-    python3 -B tools/player_data.py verify "$archive" "$checksum"
+checksum="$(cargo xtask player-data export "$player" "$archive")" &&
+    cargo xtask player-data verify "$archive" "$checksum"
 ```
 
 Expect `Player archive OK`. Compare a second export against the first digest on unchanged data. Each read uses a separate read-only snapshot. New activity between calls can change the digest. On failure check the selected project, account, schema, permissions and free space before trying a new filename.
@@ -222,7 +222,7 @@ The owner decides retention periods. There is no command to apply cleanup to an 
 
 ```sh
 cargo build --locked
-python3 -B tools/player_data.py --test
+cargo xtask player-data --test
 ```
 
-Expect `Player data OK`. The [test](../tools/test_player_data.py) compares two exports, rejects a changed file and checks the source tables. Only a disposable clone receives two cleanup passes. A fresh server verifies the remaining player's balance, awards, match results, saves, messages and other friendship.
+Expect `Player data OK`. The [test](../xtask/src/database/player_test.rs) compares two exports, rejects a changed file and checks the source tables. Only a disposable clone receives two cleanup passes. A fresh server verifies the remaining player's balance, awards, match results, saves, messages and other friendship.

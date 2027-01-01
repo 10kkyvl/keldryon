@@ -1,8 +1,8 @@
 # Offline release control for a studio-owned host
 
-[byos.py](../tools/byos.py) handles one local request and exits. It can verify the selected build, install a staged signed build or select the previous build. The game runs directly from the selected executable. There is no control server, remote shell, scheduled task or dependency on a panel.
+[cargo xtask byos](../xtask/src/offline/control.rs) handles one local request and exits. It can verify the selected build, install a staged signed build or select the previous build. The game runs directly from the selected executable. There is no control server, remote shell, scheduled task or dependency on a panel.
 
-Use Python 3.11+ with SQLite, a dedicated unprivileged Unix account, a trusted private parent directory and the [offline release prerequisites](releases.md). Keep the workspace outside the source tree and off shared storage. Do not grant this account administrative rights, access to container sockets, personal files or game database credentials. Run with a clean environment and trusted Python modules. The signed executable runs with the account's rights during probes. The signature authorizes native code. This tool provides no sandbox against a compromised signer or account.
+Use Rust with SQLite, a dedicated unprivileged Unix account, a trusted private parent directory and the [offline release prerequisites](releases.md). Keep the workspace outside the source tree and off shared storage. Do not grant this account administrative rights, access to container sockets, personal files or game database credentials. Run with a clean environment and a trusted build of the Rust tools. The signed executable runs with the account's rights during probes. The signature authorizes native code. This tool provides no sandbox against a compromised signer or account.
 
 ## Enroll once
 
@@ -11,7 +11,7 @@ Authenticate the public key independently. Prepare approved bundles as described
 ```sh
 umask 077
 workspace="$base/studio"
-python3 -B tools/byos.py enroll "$workspace" "$base/release-public.pem"
+cargo xtask byos enroll "$workspace" "$base/release-public.pem"
 ```
 
 Enrollment creates a new directory (0700), initializes `node` with the pinned public key and creates `bundles` (0700). An existing workspace is refused, including after revocation. After interrupted enrollment, inspect and retire the incomplete directory. Use a fresh location for a new enrollment.
@@ -20,7 +20,7 @@ The only plaintext credential issued is `access.token` (0400), a random 32-byte 
 
 ## Submit a request
 
-The trusted operator selects the workspace, stages only approved releases and controls the CLI. A request supplies only bytes on standard input. Anyone with the account's filesystem or shell access could bypass this interface, replace state or use the underlying installer directly. Never delegate shell access or allow a requester to set command arguments, workspace paths, Python modules, environment or staging contents.
+The trusted operator selects the workspace, stages only approved releases and controls the CLI. A request supplies only bytes on standard input. Anyone with the account's filesystem or shell access could bypass this interface, replace state or use the underlying installer directly. Never delegate shell access or allow a requester to set command arguments, workspace paths, environment or staging contents.
 
 ```sh
 cp -R "$base/keldryon-1.0.0" "$workspace/bundles/1.0.0"
@@ -29,7 +29,7 @@ chmod 700 "$workspace/bundles/1.0.0" "$workspace/bundles/1.1.0"
 
 studio_release_request() {
     { cat "$workspace/access.token" && printf '%s\n' "$1"; } |
-        python3 -B tools/byos.py request "$workspace"
+        cargo xtask byos request "$workspace"
 }
 
 studio_release_request '{"op":"status","request_id":"inspect-01"}'
@@ -61,14 +61,7 @@ An exclusive nonblocking workspace lock serializes authorization, execution and 
 The private `control.sqlite3` file (0600) stores the credential digest and an `audit` table. The table records Unix seconds, outcome and, for recognized authenticated commands, operation, release label if any and a SHA-256 digest of the request ID. Authentication and parsing failures store only time and outcome. Inspect the history as the owner while idle.
 
 ```sh
-python3 -B - "$workspace/control.sqlite3" <<'PY'
-from pathlib import Path
-import sqlite3, sys
-db = sqlite3.connect(Path(sys.argv[1]).absolute().as_uri() + "?mode=ro", uri=True)
-for row in db.execute("SELECT ts, outcome, op, version, hex(request) FROM audit ORDER BY rowid"):
-    print(*row)
-db.close()
-PY
+cargo xtask byos audit "$workspace"
 ```
 
 - `enrolled` and `revoked` record local owner actions. `unauthorized`, `invalid` and `replay` record refusals.
@@ -81,8 +74,8 @@ PY
 The local account owner can revoke even after losing the token. Revocation clears the digest before removing the handoff file. Removing the file alone leaves other copies valid. Retry a busy revocation until it succeeds. It cannot interrupt a request already holding the lock.
 
 ```sh
-python3 -B tools/byos.py revoke "$workspace"
-python3 -B tools/releases.py status "$workspace/node"
+cargo xtask byos revoke "$workspace"
+cargo xtask releases status "$workspace/node"
 "$workspace/node/current/keldryon" demo
 ```
 
@@ -92,7 +85,7 @@ The owner can start `"$workspace/node/current/keldryon"` directly or continue wi
 
 ```sh
 cargo build --locked
-python3 -B tools/byos.py --test
+cargo xtask byos --test
 ```
 
 The drill signs two labels for the same debug build using disposable keys. It checks real CLI invocations, permission and command denials, tampering, replay, audit, rollback and direct loopback startup after revocation. It simulates a privileged identity and an interruption after a real switch before completion is recorded. It does not test power loss, cross-version compatibility or a remote service.
@@ -104,21 +97,21 @@ Revoke the handoff as above before operating independently. Keep the signed inst
 When the panel returns, discard queued commands. As the owner, compare the panel's last known release labels before considering any change. Here the panel expected `1.0.0` and no rollback target. If it expected one, supply its label with `--previous`.
 
 ```sh
-python3 -B tools/byos.py compare "$workspace" 1.0.0
+cargo xtask byos compare "$workspace" 1.0.0
 ```
 
-After a local update to `1.1.0` with `1.0.0` available for rollback, expect `{"differences": ["current", "previous"]}`. Only changed field names appear. An empty list means both labels agree. Review any differences privately using `releases.py status`. The comparison requires revoked access. It keeps that access revoked and never dispatches commands. To delegate again, start with a fresh enrollment and a newly reviewed plan.
+After a local update to `1.1.0` with `1.0.0` available for rollback, expect `{"differences": ["current", "previous"]}`. Only changed field names appear. An empty list means both labels agree. Review any differences privately using `cargo xtask releases status`. The comparison requires revoked access. It keeps that access revoked and never dispatches commands. To delegate again, start with a fresh enrollment and a newly reviewed plan.
 
 With the build above and [PostgreSQL 16 tools](../CONTRIBUTING.md), rehearse the outage.
 
 ```sh
-python3 -B tools/byos.py --offline-test
+cargo xtask byos --offline-test
 ```
 
 Expect `Offline operation OK`. The local drill runs a match after revocation, performs a signed owner update, restarts, restores a backup and restarts again. New sign-ins can finish another game for a total of 20 coins and 2 points. A stale rollback is refused. Both release labels use the same executable. The drill simulates the returning panel locally, with no external service or measured outage duration.
 
 ## Replace one worker
 
-Use the [two-worker rehearsal](upgrade.md#update-one-worker-on-an-unchanged-schema) for a compatible release. Keep the peer running. Inspect the signed selection and exact schema first. Drain the target, let its current match finish and stop it. Verify a fresh backup before switching. After an interruption, inspect `releases.py status`, the receipt and manifest before retrying. If the intended build is already selected, continue with startup checks.
+Use the [two-worker rehearsal](upgrade.md#update-one-worker-on-an-unchanged-schema) for a compatible release. Keep the peer running. Inspect the signed selection and exact schema first. Drain the target, let its current match finish and stop it. Verify a fresh backup before switching. After an interruption, inspect `cargo xtask releases status`, the receipt and manifest before retrying. If the intended build is already selected, continue with startup checks.
 
 A failed startup must leave the worker drained. Correct the problem or [select the previous signed release](releases.md) on the same compatible database. Check readiness and read a known result and the latest save before resuming the current generation. Keep the existing database so the peer's writes survive.

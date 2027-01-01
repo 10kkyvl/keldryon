@@ -1,14 +1,14 @@
 # Offline binary updates on a studio-owned host
 
-Use [releases.py](../tools/releases.py) to select a local Keldryon build. The game starts directly from `current/keldryon` even if the control panel is off. The tool never fetches a build, starts a service on the configured game port, changes a database or runs a bundle-supplied install script. This procedure is for a native executable on a single trusted host. [Compose](operations.md) has its own image and volume lifecycle.
+Use [cargo xtask releases](../xtask/src/offline/release.rs) to select a local Keldryon build. The game starts directly from `current/keldryon` even if the control panel is off. The tool never fetches a build, starts a service on the configured game port, changes a database or runs a bundle-supplied install script. This procedure is for a native executable on a single trusted host. [Compose](operations.md) has its own image and volume lifecycle.
 
 ## Rehearse locally
 
-Use Python 3.11+, a non-root Unix account, an executable scratch volume and the system OpenSSL or LibreSSL CLI at `/usr/bin/openssl`. Run from the project root.
+Use Rust, a non-root Unix account, an executable scratch volume and the system OpenSSL or LibreSSL CLI at `/usr/bin/openssl`. Run from the project root.
 
 ```sh
 cargo build --locked
-python3 tools/releases.py --test
+cargo xtask releases --test
 ```
 
 The drill creates disposable RSA keys and signs two version labels for copies of the same debug build. It tests real loopback probes, a foreign signer, modified files, unsafe permissions, overlapping installs, version replay, a broken executable and tampering before rollback. It simulates a privileged identity and a failed pointer replacement. The old binary must remain selected on failure. This does not test compatibility across different game builds or database schemas.
@@ -27,12 +27,7 @@ version=1.0.0
 bundle="$HOME/keldryon-$version"
 mkdir "$bundle" &&
 cp "$artifact" "$bundle/keldryon" &&
-python3 - "$version" "$bundle" <<'PY'
-import hashlib, pathlib, sys
-folder = pathlib.Path(sys.argv[2])
-digest = hashlib.sha256((folder / "keldryon").read_bytes()).hexdigest()
-(folder / "manifest").write_bytes(f"keldryon {sys.argv[1]} {digest}\n".encode("ascii"))
-PY
+cargo xtask releases manifest "$bundle" "$version"
 ```
 
 Only after success, sign that exact manifest and export the public key separately on first use.
@@ -52,9 +47,9 @@ Assume the authenticated public key and bundles are now under the node account's
 
 ```sh
 node="$HOME/keldryon-node"
-python3 tools/releases.py init "$node" "$HOME/release-public.pem"
-python3 tools/releases.py install "$node" "$HOME/keldryon-1.0.0" 1.0.0
-python3 tools/releases.py status "$node"
+cargo xtask releases init "$node" "$HOME/release-public.pem"
+cargo xtask releases install "$node" "$HOME/keldryon-1.0.0" 1.0.0
+cargo xtask releases status "$node"
 "$node/current/keldryon" demo
 ```
 
@@ -67,8 +62,8 @@ Check each exit status before continuing. Status verifies the selected artifact 
 For an upgrade, first stop writes and the old game process. Guest rooms disappear on shutdown. Back up persistent state and verify that the matching binary can restore it into a fresh database. Prepare the next signed bundle the same way. For example, to select version 1.1.0 run
 
 ```sh
-python3 tools/releases.py install "$node" "$HOME/keldryon-1.1.0" 1.1.0
-python3 tools/releases.py status "$node"
+cargo xtask releases install "$node" "$HOME/keldryon-1.1.0" 1.1.0
+cargo xtask releases status "$node"
 ```
 
 For persistent games, the operator configures the database and runs `"$node/current/keldryon" migrate` separately when appropriate. Prefer a separate restored database during cutover. Start the selected binary with the intended configuration, check `/readyz` again and verify a known game record before admitting writes. Selection alone does not restart a running game.
@@ -76,8 +71,8 @@ For persistent games, the operator configures the database and runs `"$node/curr
 To revert, stop the game and writes, then request exactly the previous version shown in status.
 
 ```sh
-python3 tools/releases.py rollback "$node" 1.0.0
-python3 tools/releases.py status "$node"
+cargo xtask releases rollback "$node" 1.0.0
+cargo xtask releases status "$node"
 ```
 
 Select a compatible database or restore the matching pre-upgrade snapshot before restarting. A binary rollback does not undo migrations or merge later writes. Review any data loss and reauthenticate users after a restore. See [backup and recovery](operations.md) for the separate Compose procedure. Rollback consumes the one rollback target. The next installation must exceed the highest version selected before rollback.
@@ -96,7 +91,7 @@ After building the [six local SDK packages](../CONTRIBUTING.md#release-sdks-on-g
 ```sh
 docker pull debian:bookworm-slim
 docker build -t keldryon:inventory .
-python3 -B tools/components.py --sdk /tmp/sdk-assets --image keldryon:inventory --out /tmp/components.json --test
+cargo xtask components --sdk /tmp/sdk-assets --image keldryon:inventory --out /tmp/components.json --test
 ```
 
 Choose a fresh report path. The JSON records file hashes for the server crate, six SDKs, guides and skills. It records the local image ID, its base and the flattened filesystem, including Debian package versions and notice paths. Temporary containers are created and removed without starting them. Build the image from this checkout immediately before inspecting it. The inventory cannot establish binary provenance.
@@ -109,11 +104,11 @@ The check rebuilds the SDK files and rejects changed inputs, missing license met
 
 ## Check rights before distributing a build
 
-The following checks are available in `main` after the 0.4.0 tag. Start in a full checkout with Python 3.11+, Cargo and curl. Use a new file for each report.
+The following checks are available in `main` after the 0.4.0 tag. Start in a full checkout with Cargo and curl. Use a new file for each report.
 
 ```sh
-python3 -B tools/components.py --licenses-only --test
-python3 -B tools/provenance.py --compare --report /tmp/provenance.json
+cargo xtask components --licenses-only --test
+cargo xtask provenance --compare --report /tmp/provenance.json
 ```
 
 The first command checks reviewed inputs and compares the server notices against the locked Cargo archives. It can run without Docker. The second downloads pinned public source archives and compares them locally. Inspect the file hashes and reference revisions in the report. A match of 40 consecutive normalized words triggers review, apart from specific generated dependency metadata. A missing reference or changed digest stops the comparison. Review flagged passages and their original terms before publishing. Short, edited or unindexed material can escape detection.

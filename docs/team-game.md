@@ -51,11 +51,11 @@ The final board, individual results and [rewards](economy.md) commit together. E
 
 ## Verify locally
 
-From the repository root with the [PostgreSQL 16 tools](../CONTRIBUTING.md) and Python 3.11+, run the [four-player check](../tools/team_game.py). It creates and removes a disposable database.
+From the repository root with the [PostgreSQL 16 tools](../CONTRIBUTING.md) and Rust, run the [four-player check](../xtask/src/clients/team.rs). It creates and removes a disposable database.
 
 ```sh
 cargo build --locked
-python3 -B tools/team_game.py
+cargo xtask team-game
 ```
 
 The test measures real `auth.me` round trips on loopback, then uses synthetic latencies, ratings and queue timestamps to check the limits. Expect `Loopback RTT, region consent, FIFO, rating limits and ticket retries OK` and `Four seats, cancellation, disconnect, lost reply, restart, awards and duel OK`. [Migration 0023](../migrations/0023_team_game.sql) changes the wallet key to the match and recipient pair. Back up before migrating. To roll back, stop writes and restore the previous database and matching server together. The backup utility omits waiting party tickets and keeps the independent match seats and board.

@@ -13,7 +13,7 @@ go get github.com/10kkyvl/keldryon/sdk/go
 
 ## Read a profile
 
-First run `cargo build --locked` and `python3 -B tools/examples.py --sdk go` from the Keldryon root with the [database tools](clients.md). Expect `go level=1`. In a game use the token and ID from `NewPublic(port)` followed by `AuthLogin`.
+First run `cargo build --locked` and `cargo xtask examples --sdk go` from the Keldryon root with the [database tools](clients.md). Expect `go level=1`. In a game use the token and ID from `NewPublic(port)` followed by `AuthLogin`.
 
 ```go
 package game
@@ -36,13 +36,13 @@ Use `keldryon.Ptr(false)` for an explicit optional false. Use `keldryon.JSON` fo
 
 ## Test guest events
 
-Run `python3 -B tools/examples.py --guest go` without PostgreSQL. Expect `go guest=ok`. Use `OpenGuest(ctx, port)`, `Create`, `Join`, `Say`, `Leave` and one reader calling `Next(ctx)`. Cancelling active socket I/O ends that connection. Call `Close` and open a fresh guest. The server allows 60 seconds of inactivity.
+Run `cargo xtask examples --guest go` without PostgreSQL. Expect `go guest=ok`. Use `OpenGuest(ctx, port)`, `Create`, `Join`, `Say`, `Leave` and one reader calling `Next(ctx)`. Cancelling active socket I/O ends that connection. Call `Close` and open a fresh guest. The server allows 60 seconds of inactivity.
 
 Use `RotateSecret` with an atomic save callback. If a local credential record has a nonempty `Next`, call `ResumeRotation` with it before attempting a new change. See [recovery](auth.md).
 
 ## Resume a guest after a short disconnect
 
-Run `python3 -B tools/examples.py --resume go` from the project root after building the server. The [two-client example](https://github.com/10kkyvl/keldryon/blob/main/sdk/go/examples/resume/main.go) prints `go resume=ok` through the runner. It needs no PostgreSQL.
+Run `cargo xtask examples --resume go` from the project root after building the server. The [two-client example](https://github.com/10kkyvl/keldryon/blob/main/sdk/go/examples/resume/main.go) prints `go resume=ok` through the runner. It needs no PostgreSQL.
 
 1. Open both guests with `OpenResumableGuest(ctx, port)`. Create or join a v2 room and read `joined` with `Next(ctx)`. Send `Say(ctx, room, text, seq)` starting at `joined.Next` (1). Advance the sequence on your own echo. A duplicate returns `invalid_sequence`.
 2. After a disconnect, stop the reader and writer. Keep the same guest object and call `Resume(ctx)` within 15 seconds on the original server. The SDK keeps the one-use proof private. Retry `still_connected` briefly while the old socket closes. On `invalid_resume`, start a fresh guest and join again if the room still exists.
@@ -51,7 +51,7 @@ Run `python3 -B tools/examples.py --resume go` from the project root after build
 
 ## Play an Arena match
 
-Run the [Go example](../sdk/go/examples/arena/main.go) with Node 26 as the opponent and [PostgreSQL 16 tools](clients.md). From the repository root after `cargo build --locked`, run `python3 -B tools/arena_clients.py go`. Expect `go + ts worker arena=ok`. The launcher swaps lanes, checks both API clocks and removes its temporary database.
+Run the [Go example](../sdk/go/examples/arena/main.go) with Node 26 as the opponent and [PostgreSQL 16 tools](clients.md). From the repository root after `cargo build --locked`, run `cargo xtask arena-clients go`. Expect `go + ts worker arena=ok`. The launcher swaps lanes, checks both API clocks and removes its temporary database.
 
 After [dispatch](dispatch.md), pass your `player.ArenaTicket` response and a trusted `map[string]int` of loopback ports to `keldryon.OpenArena(ctx, id, ticket, ports)`. Defer `arena.Close()`. Read `arena.Next(ctx)`, call `arena.Send(ctx, true)` and continue reading until `Terminal`. Check `WinnerID` and use `player.MatchGet` after settlement for the recorded winner.
 

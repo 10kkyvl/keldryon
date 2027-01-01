@@ -26,3 +26,5 @@ __pycache__/
 /site/generated/
 /examples/http/rust/target/
 /sdk/rust/target/
+
+/xtask/target/

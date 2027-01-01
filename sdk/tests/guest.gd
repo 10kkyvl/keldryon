@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Guest = preload("res://guest.gd")
+const Guest = preload("res://addons/keldryon/guest.gd")
 const BAD := {"error": "invalid_response"}
 
 

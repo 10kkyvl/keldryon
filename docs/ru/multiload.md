@@ -1,10 +1,10 @@
 # Задержки между двумя серверами
 
-Для запуска нужны Rust, Python 3.11+ и PostgreSQL 16. Выполните `cargo fetch --locked` заранее. Все соединения остаются на одной машине.
+Для запуска нужны Rust и PostgreSQL 16. Выполните `cargo fetch --locked` заранее. Все соединения остаются на одной машине.
 
 ```sh
 cargo build --offline --locked --release --jobs 2
-python3 -B tools/multiload.py
+cargo xtask multiload
 ```
 
 ## Нагрузка
@@ -19,19 +19,19 @@ python3 -B tools/multiload.py
 
 ## Запустите одновременно 32 встроенных матча Arena
 
-Из корня проекта запустите [проверку Arena](../../tools/arena_load.py).
+Из корня проекта запустите [проверку Arena](../../xtask/src/database/load/arena.rs).
 Помимо указанных выше инструментов понадобится `ps` в macOS или Linux.
 
 ```sh
 cargo build --offline --locked --release --jobs 2
-python3 -B tools/arena_load.py
+cargo xtask arena-load
 ```
 
 Для быстрой проверки четырёх матчей без прогрева используйте отладочную сборку.
 
 ```sh
 cargo build --locked
-python3 -B tools/arena_load.py --smoke
+cargo xtask arena-load --smoke
 ```
 
 При успехе появится строка `Arena load OK, both seats and all awards verified`.
@@ -122,13 +122,13 @@ arm64, 12 логических ядер, один поток Tokio и восем
 
 ## Сравните время ожидания для групп из двух игроков
 
-Из корня проекта запустите [симулятор очереди](../../tools/matchmaking.py).
+Из корня проекта запустите [симулятор очереди](../../xtask/src/database/matchmaking.rs).
 Он сравнит оба варианта [подбора команд](team-game.md) и проверит небольшой
-пример на локальном сервере. Нужны Python 3.11+ и инструменты PostgreSQL 16.
+пример на локальном сервере. Нужны Rust и инструменты PostgreSQL 16.
 
 ```sh
 cargo build --locked
-python3 -B tools/matchmaking.py
+cargo xtask matchmaking
 ```
 
 При успехе появится строка `Matchmaking OK, repeatable stream and both hand traces verified on PostgreSQL`.

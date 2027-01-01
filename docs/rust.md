@@ -12,7 +12,7 @@ cargo add --path ../keldryon/sdk/rust
 
 ## Load a profile
 
-Run `cargo build --locked` and `python3 -B tools/examples.py --sdk rust` at the Keldryon root with the [database tools](clients.md). Expect `rust level=1`. After `PublicClient::new(port)?.auth_login(...)` pass the returned ID and token to a player client.
+Run `cargo build --locked` and `cargo xtask examples --sdk rust` at the Keldryon root with the [database tools](clients.md). Expect `rust level=1`. After `PublicClient::new(port)?.auth_login(...)` pass the returned ID and token to a player client.
 
 ```rust
 use keldryon_sdk::*;
@@ -27,13 +27,13 @@ Use `Some(false)` to explicitly send false in an optional field. Use `json!` for
 
 ## Open a guest room
 
-Run `python3 -B tools/examples.py --guest rust` without PostgreSQL. Expect `rust guest=ok`. Open `Guest::connect(port)?` and send `GuestCommand::Create`. Read a `GuestEvent` with `recv()`. The client allows six seconds for admission and 65 seconds for an event. A shorter `recv_timeout` is terminal on timeout. Reconnect explicitly and join again with the new ID.
+Run `cargo xtask examples --guest rust` without PostgreSQL. Expect `rust guest=ok`. Open `Guest::connect(port)?` and send `GuestCommand::Create`. Read a `GuestEvent` with `recv()`. The client allows six seconds for admission and 65 seconds for an event. A shorter `recv_timeout` is terminal on timeout. Reconnect explicitly and join again with the new ID.
 
 For [secret rotation](auth.md), persist each `Credentials` value atomically. If the last saved record is `Credentials::Pending`, call `resume_rotation` with that record. The [example](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/rotation.rs) interrupts the final save to exercise recovery.
 
 ## Resume a guest after a short disconnect
 
-After building the server, run `python3 -B tools/examples.py --resume rust` from the repository root. Expect `rust resume=ok`. The [two-client example](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/resume.rs) runs without PostgreSQL.
+After building the server, run `cargo xtask examples --resume rust` from the repository root. Expect `rust resume=ok`. The [two-client example](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/resume.rs) runs without PostgreSQL.
 
 1. Open both clients with `ResumableGuest::connect(port)?`. Send `ResumableCommand::Create` or `Join` and read `ResumableEvent::Joined` with `recv()?`. Start the `seq` field of `ResumableCommand::Say` at the returned `next` (1). Advance on your own echo. A duplicate returns `ResumableRejection::InvalidSequence`.
 2. After a disconnect, keep the same object and call `resume()?` within 15 seconds. The client stores the one-use proof privately and reconnects to the same process. Retry `still_connected` briefly while the previous socket closes. On `invalid_resume`, start a fresh guest and rejoin if the room still exists.
@@ -42,7 +42,7 @@ After building the server, run `python3 -B tools/examples.py --resume rust` from
 
 ## Play an Arena match
 
-Run the [Rust example](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/arena.rs) with Node 26 as the opponent and [PostgreSQL 16 tools](clients.md). From the repository root after `cargo build --locked`, run `python3 -B tools/arena_clients.py rust`. Expect `rust + ts worker arena=ok`. The launcher swaps lanes, checks both API clocks and removes its temporary database.
+Run the [Rust example](https://github.com/10kkyvl/keldryon/blob/main/sdk/rust/examples/arena.rs) with Node 26 as the opponent and [PostgreSQL 16 tools](clients.md). From the repository root after `cargo build --locked`, run `cargo xtask arena-clients rust`. Expect `rust + ts worker arena=ok`. The launcher swaps lanes, checks both API clocks and removes its temporary database.
 
 After [dispatch](dispatch.md), pass your `player.arena_ticket` response and a trusted `HashMap<String, u16>` of loopback ports to `Arena::connect(match_id, &ticket, &ports)?`. Read `arena.recv()?`, call `arena.send(true)?` and continue reading until `terminal`. Check `winner_id` and use `player.match_get` after settlement for the recorded winner.
 

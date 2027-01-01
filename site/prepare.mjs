@@ -5,7 +5,7 @@ import { origin, base, repo, root } from './src/lib/paths.js';
 import { notices } from './notices.mjs';
 import { landscape } from './valley.mjs';
 
-execFileSync('python3', ['-B', '../sdk/generate.py', '--check'], { stdio: 'inherit' });
+execFileSync('cargo', ['xtask', 'generate', '--check'], { cwd: '..', stdio: 'inherit' });
 const out = 'generated';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
@@ -30,8 +30,8 @@ for (const ru of [false, true]) {
     mkdirSync(out + '/' + prefix + 'skills/' + s.id, { recursive: true });
     write(prefix + s.file, s.raw);
   }
-  execFileSync('python3', ['bundle.py', ru ? 'ru' : 'en', ...downloads.map((s) => s.file)], {
-    stdio: 'inherit'
+  execFileSync('cargo', ['xtask', 'bundle', ru ? 'ru' : 'en', ...downloads.map((s) => s.file)], {
+    cwd: '..', stdio: 'inherit'
   });
   const lines = [
     '# Keldryon v' + version,

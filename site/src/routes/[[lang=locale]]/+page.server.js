@@ -23,9 +23,9 @@ export function load() {
   });
   const commands = [
     'git clone ' + repo + '.git\ncd keldryon\ncargo run --locked -- demo',
-    'cargo build --locked\npython3 -B tools/guest.py',
-    'cargo build --locked\npython3 -B tools/arena.py',
-    'cargo build --locked\npython3 -B tools/godot.py --require-engine'
+    'cargo build --locked\ncargo xtask guest',
+    'cargo build --locked\ncargo xtask arena',
+    'cargo build --locked\ncargo xtask godot --require-engine'
   ].map((text) => ({ text, html: text.split('\n').map((line) => highlight(line, 'sh')) }));
   return { frames, commands };
 }

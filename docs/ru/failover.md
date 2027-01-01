@@ -4,14 +4,14 @@
 
 ## Запустить проверку
 
-Из корня проекта под обычным пользователем Linux или macOS запустите проверку с Python 3.11+ и [утилитами PostgreSQL](../../CONTRIBUTING.md#disposable-postgresql-check), включая `createdb`.
+Из корня проекта под обычным пользователем Linux или macOS запустите проверку с Rust и [утилитами PostgreSQL](../../CONTRIBUTING.md#disposable-postgresql-check), включая `createdb`.
 
 ```sh
 cargo build --locked
-KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/failover.py
+KELDRYON_PG_BIN="$(pg_config --bindir)" cargo xtask failover
 ```
 
-[Сценарий](../../tools/failover.py) проверяет остановку в середине записи и сбои между запросами. Пауза внутри транзакции отличается от паузы между ходами. Незавершённая запись не должна стать видимой второй стороне. Сценарий сам создаёт и удаляет временный кластер. Адрес существующей базы ему передать нельзя. В конце должны появиться обе строки с разрывами PostgreSQL и итог `Failover OK`.
+[Сценарий](../../xtask/src/database/failover.rs) проверяет остановку в середине записи и сбои между запросами. Пауза внутри транзакции отличается от паузы между ходами. Незавершённая запись не должна стать видимой второй стороне. Сценарий сам создаёт и удаляет временный кластер. Адрес существующей базы ему передать нельзя. В конце должны появиться обе строки с разрывами PostgreSQL и итог `Failover OK`.
 
 ## Что увидит клиент
 
@@ -22,7 +22,7 @@ KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/failover.py
 
 ## Потерять связь с PostgreSQL во время победного хода
 
-В двух новых проектах второй игрок забирает последнюю искру на версии 5. Через [временный Unix-сокет](../../tools/pg_link.py) с PostgreSQL работает только владелец матча. В заданный момент стенд разрывает все его соединения с базой и отклоняет новые. В обоих случаях игрок получает HTTP 503 `unavailable`. Сначала прочитайте `match.get` через второй процесс.
+В двух новых проектах второй игрок забирает последнюю искру на версии 5. Через [временный Unix-сокет](../../xtask/src/database/pg_link.rs) с PostgreSQL работает только владелец матча. В заданный момент стенд разрывает все его соединения с базой и отклоняет новые. В обоих случаях игрок получает HTTP 503 `unavailable`. Сначала прочитайте `match.get` через второй процесс.
 
 | Момент разрыва | Что видит второй процесс | Проверочный повтор с исходной версией после истечения аренды |
 | --- | --- | --- |
@@ -41,19 +41,23 @@ KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/failover.py
 
 ## Проверить второй хост
 
-Выберите две машины с разрешением на тесты. На первой нужны инструменты PostgreSQL 16, OpenSSH с пробросом Unix-сокетов, Python 3.11+ и отладочная сборка. На второй нужны отдельная учётная запись SSH без повышенных прав, проверенный ключ хоста, Python 3, GNU timeout и разрешение запускать файлы из временного каталога в /tmp. Задайте отдельное имя в настройках SSH без других пробросов. Тест не меняет системные службы и не открывает публичных портов.
+Выберите две машины с разрешением на тесты. На первой нужны инструменты PostgreSQL 16, OpenSSH с пробросом Unix-сокетов, Rust и отладочная сборка. На второй нужны отдельная учётная запись SSH без повышенных прав, проверенный ключ хоста, GNU timeout и разрешение запускать файлы из временного каталога в /tmp. Задайте отдельное имя в настройках SSH без других пробросов. Тест не меняет системные службы и не открывает публичных портов.
 
-Обе сборки должны быть из одного состояния проекта. Для второго хоста на Linux x86-64 подойдёт Dockerfile из репозитория. Подставьте имя своего тестового узла вместо studio-test.
+Обе сборки должны быть из одного состояния проекта. Для второго хоста на Linux x86-64 подойдёт Dockerfile из репозитория. Подставьте имя своего тестового узла вместо studio-test. По умолчанию проверка ищет `controller` рядом с `worker` и копирует оба файла. Для другого пути укажите `--controller ПУТЬ`.
 
 ```sh
 cargo build --locked
 docker buildx build --platform linux/amd64 --load -t local-keldryon-drill .
 work=$(mktemp -d)
+docker run --rm --platform linux/amd64 --network none \
+  -v "$PWD/xtask/src/database/remote_worker.rs:/worker.rs:ro" \
+  -v "$work:/out" rust:1.99-slim-bookworm \
+  rustc --edition=2024 -O /worker.rs -o /out/controller
 container=$(docker create local-keldryon-drill)
 docker cp "$container:/usr/local/bin/keldryon" "$work/worker"
 docker rm "$container"
-python3 -B tools/two_hosts.py --host studio-test --binary "$work/worker" --arena
-rm "$work/worker"
+cargo xtask two-hosts --host studio-test --binary "$work/worker" --arena
+rm "$work/worker" "$work/controller"
 rmdir "$work"
 ```
 

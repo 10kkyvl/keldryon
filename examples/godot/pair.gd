@@ -1,6 +1,6 @@
 extends Control
 
-const Client = preload("res://operations.gd")
+const Client = preload("res://addons/keldryon/operations.gd")
 const TAKES := [3, 2, 3, 2, 1, 1]
 
 var auth: Client

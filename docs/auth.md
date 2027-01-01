@@ -35,10 +35,10 @@ To try TypeScript, use Node 26 and the [PostgreSQL 16 tools](../CONTRIBUTING.md)
 
 ```sh
 cargo build --locked
-python3 -B tools/player_session.py ts
+cargo xtask player-session ts
 ```
 
-Expect `ts session=ok`. Replace `ts` with `go`, `rust`, `lua` or `godot`, or omit it to run all five. Use `--engine PATH` for Godot outside PATH. The [runner](../tools/player_session.py) creates and removes a temporary database. It supplies synthetic credentials through a private pipe and moves the session deadline during a save and a notification wait. It checks one saved version, one award and an empty inbox for the second player.
+Expect `ts session=ok`. Replace `ts` with `go`, `rust`, `lua` or `godot`, or omit it to run all five. Use `--engine PATH` for Godot outside PATH. The [runner](../xtask/src/clients/session.rs) creates and removes a temporary database. It supplies synthetic credentials through a private pipe and moves the session deadline during a save and a notification wait. It checks one saved version, one award and an empty inbox for the second player.
 
 ## Recoverable rotation
 
@@ -135,7 +135,7 @@ Start with [Docker, PostgreSQL 16, Node.js 26 and Playwright](../CONTRIBUTING.md
 
 ```sh
 cargo build --locked
-python3 -B tools/oidc.py
+cargo xtask oidc
 ```
 
 This runs Keycloak 26.8.4 locally with two temporary users sharing the same name and email. Setup downloads locked packages from npm and may pull the official container image. The check exercises a provider refusal, consent cancellation, explicit linking, sign-in and replay. The second user cannot open the first user's profile. After stopping Keycloak, the check signs in locally, reads the same saved profile and waits 61 seconds for a proof to expire. Expect `Keycloak stopped, local login, saved profile and expired proof rejection OK`. The temporary realm, browser contexts and game database are discarded. The Docker image can remain cached.
@@ -163,9 +163,9 @@ unlink or account deletion. Restoring a backup can bring back earlier links.
 Stop writes, preserve the current database and restore the matching prior
 backup and binary for rollback.
 
-After building, run `python3 -B tools/alpha.py auth` for the
-[account checks](../tools/scenarios/auth.py), including both providers and concurrent changes.
-Run `python3 -B tools/alpha.py sdk` for the [SDK recovery example](../sdk/rotation.mjs).
+After building, run `cargo xtask alpha auth` for the
+[account checks](../xtask/src/alpha/auth.rs), including both providers and concurrent changes.
+Run `cargo xtask alpha sdk` for the [SDK recovery example](../sdk/rotation.mjs).
 It drops successful responses locally after a real RPC and uses an in-memory store to simulate interrupted writes.
 
 ## Sign-in limits

@@ -27,7 +27,7 @@ Send a JSON object to `POST /v1/rpc/<operation>` with `Content-Type: application
 | Revisions and dedicated games | [Dispatch](dispatch.md) | [dispatch](../api/dispatch.json) |
 | Capacity | [Quotes, reservations and limits](budget.md) | [budget](../api/budget.json) |
 
-In the schemas, `?` on a field name means it may be omitted. On a scalar type it permits null. A single element in an array describes each entry. IDs are positive safe integers. The clock units are specified separately in each guide. The [integration scenario](../tools/scenarios/journey.py) connects the services with two real players on a disposable local installation.
+In the schemas, `?` on a field name means it may be omitted. On a scalar type it permits null. A single element in an array describes each entry. IDs are positive safe integers. The clock units are specified separately in each guide. The [integration scenario](../xtask/src/alpha/journey.rs) connects the services with two real players on a disposable local installation.
 
 ## Recovery
 
@@ -65,4 +65,4 @@ On HTTP 429 `rate_limited`, wait for `Retry-After` (10 seconds for source limits
 
 By default the direct socket identifies the source. Set `KELDRYON_TRUSTED_PROXY` only to the exact address of a controlled proxy that replaces `X-Forwarded-For` with a single client IP. From that proxy, missing, repeated or malformed values yield HTTP 400 `invalid_source`. Other peers' forwarding headers are ignored. Leave it unset when unrelated local clients share the proxy's source IP. Keep the listener private.
 
-After building, run `python3 -B tools/admission.py` with the [local PostgreSQL tools](../CONTRIBUTING.md). Expect `Admission OK`. The test uses synthetic requests, two workers, a separate game, contention for the last request and an expired window.
+After building, run `cargo xtask admission` with the [local PostgreSQL tools](../CONTRIBUTING.md). Expect `Admission OK`. The test uses synthetic requests, two workers, a separate game, contention for the last request and an expired window.

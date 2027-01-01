@@ -1,6 +1,6 @@
 # Local Compose and recovery
 
-Use synthetic data on one trusted machine. You need a local Docker Engine for Linux containers with a Unix socket, Docker Compose v2 or later with `--wait`, Python 3.11+ and curl. Run commands from the project root. Confirm the selected Docker context is local and choose an unused Compose project name. Keep the same project name for its entire lifetime.
+Use synthetic data on one trusted machine. You need a local Docker Engine for Linux containers with a Unix socket, Docker Compose v2 or later with `--wait`, OpenSSL, Rust and curl. Run commands from the project root. Confirm the selected Docker context is local and choose an unused Compose project name. Keep the same project name for its entire lifetime.
 
 ## First start
 
@@ -13,17 +13,14 @@ export APP_DB=keldryon
 export APP_PORT=7350
 export KELDRYON_RATE_LIMITS=0
 unset KELDRYON_ADMIN_TOKEN KELDRYON_TRUSTED_PROXY
-python3 - <<'PY'
-import os
-from pathlib import Path
-import secrets
-
-password = Path(os.environ["DB_PASSWORD_FILE"])
-password.parent.mkdir(mode=0o700)
-with password.open("x") as stream:
-    stream.write(secrets.token_hex(32))
-password.chmod(0o444)
-PY
+(
+    umask 077
+    set -C
+    mkdir -m 700 "$(dirname "$DB_PASSWORD_FILE")" &&
+    password="$(openssl rand -hex 32)" &&
+    printf '%s' "$password" > "$DB_PASSWORD_FILE" &&
+    chmod 0444 "$DB_PASSWORD_FILE"
+)
 ```
 
 To try [request limits](api.md#request-limits), set `export KELDRYON_RATE_LIMITS=1` before starting Compose. Clients behind the Docker gateway may share a source budget. Leave `KELDRYON_TRUSTED_PROXY` unset for this direct connection.
@@ -52,7 +49,7 @@ Keep the same exported settings, especially `APP_DB`. The helper reads its sourc
 ```sh
 docker compose stop app
 archive="$HOME/.keldryon-alpha/before-upgrade.dump"
-python3 tools/backup.py dump "$archive"
+cargo xtask backup dump "$archive"
 ```
 
 Choose a new path outside the checkout for each snapshot. The helper uses the container's `pg_dump` over a local socket. A completed custom-format archive is linked to the destination with owner-only access. Existing files are preserved. Use a local filesystem supporting hard links.
@@ -66,7 +63,7 @@ To continue on the current database run `docker compose up --build --wait` with 
 Use only trusted archives. Restoring executes SQL. Start the matching version's database service with `docker compose up --wait db` if needed. Pick a fresh database name of 1–63 lowercase ASCII letters, digits or underscores starting with a letter.
 
 ```sh
-python3 tools/backup.py restore "$archive" recovered_alpha
+cargo xtask backup restore "$archive" recovered_alpha
 docker compose exec -T db psql -X -U keldryon -d recovered_alpha \
   -c 'SELECT version FROM keldryon.schema_migrations ORDER BY version' \
   -c 'SELECT count(*) FROM keldryon.accounts'
@@ -89,7 +86,7 @@ Sign in again and check a known synthetic profile using the [RPC guide](api.md).
 
 ## Disposable recovery drill
 
-With the [PostgreSQL tools](../CONTRIBUTING.md) installed, run `python3 tools/backup.py --test`. This uses a temporary Unix-socket cluster independently of Docker and existing database settings. It checks a profile after changing the source, migration history, version sequence continuity, session exclusion and overwrite protection. A separate control simulates a successful exit without an import and requires verification to fail.
+With the [PostgreSQL tools](../CONTRIBUTING.md) installed, run `cargo xtask backup --test`. This uses a temporary Unix-socket cluster independently of Docker and existing database settings. It checks a profile after changing the source, migration history, version sequence continuity, session exclusion and overwrite protection. A separate control simulates a successful exit without an import and requires verification to fail.
 
 ## Drain and restart one worker
 
@@ -108,4 +105,4 @@ Set `KELDRYON_METRICS=1` with PostgreSQL and an installation owner credential. S
 | `rpc_errors`, `rate_limited`, `queue_overflows`, `connection_refusals` | RPC errors, rate denials, guest evictions and listener refusals. One event may appear in multiple counters. |
 | `project` | Shared queue length, playing matches and the sum of epoch changes across retained leases. Reacquisition can increment the epoch on the same node. Null when the pool is full or the bounded database read fails. |
 
-Process counters reset on restart. Individual fields can change during a read. Run `python3 -B tools/metrics.py` on a disposable database to compare the same request mix with and without diagnostics. See [load checks](benchmarks.md).
+Process counters reset on restart. Individual fields can change during a read. Run `cargo xtask metrics` on a disposable database to compare the same request mix with and without diagnostics. See [load checks](benchmarks.md).

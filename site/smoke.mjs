@@ -92,7 +92,7 @@ try {
   }
   await button('Arena').click();
   await button('Copy').click();
-  assert((await copied()).includes('tools/arena.py'));
+  assert((await copied()).includes('cargo xtask arena'));
   await page.getByText('Install Keldryon', { exact: true }).click();
   await page.locator('[data-copy]').first().click();
   assert((await copied()).includes('cargo run --locked -- demo'));
@@ -138,6 +138,7 @@ try {
     const addon = JSON.parse(commands.find((s) => s.startsWith('{'))).addons.keldryon;
     assert.deepEqual(addon, { url: url + '.git', checkout: 'v' + version, subfolder: 'addons/keldryon' });
     assert(commands.includes('godotenv addons install'));
+    assert(commands.includes('const Client = preload("res://addons/keldryon/operations.gd")'));
     assert(!(await page.locator('article').innerText()).includes('X.Y.Z'));
     await page.locator('article .snippet button[data-copy]').first().click();
     assert.equal(await copied(), commands[0]);
@@ -283,9 +284,9 @@ try {
   }
   for (const lang of ['', '/ru']) {
     for (const [route, mode, runner] of [
-      ['arena', 'arena', 'arena_clients.py'],
-      ['gateway', 'edge', 'edge.py --engine godot --only'],
-      ['clients', 'session', 'player_session.py']
+      ['arena', 'arena', 'cargo xtask arena-clients'],
+      ['gateway', 'edge', 'cargo xtask edge --engine godot --only'],
+      ['clients', 'session', 'cargo xtask player-session']
     ]) {
       await open(lang + '/docs/' + route + '/#exercise');
       const exercise = page.locator('#exercise');

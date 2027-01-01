@@ -36,7 +36,7 @@ In **Staff**, choose a role, then **Issue token**. Save the token privately befo
 
 **Revoke token** (`admin.revoke_staff` with the staff ID) invalidates that grant across processes using this database. A request that already acquired the grant can finish before revocation commits. The next request receives 401 and the console clears the displayed records. An idle page can still display previous results until its next request or sign-out. Revoke and issue a new token to change roles. Player credentials and access remain independent.
 
-For planned rotation issue a replacement in the same project, switch that one service and revoke its old ID. The other service and existing match credentials or proofs keep their own lifetimes. Owner calls remain available. Test both roles and two isolated databases with `cargo build --locked` followed by `python3 -B tools/incidents.py` using [PostgreSQL 16](../CONTRIBUTING.md).
+For planned rotation issue a replacement in the same project, switch that one service and revoke its old ID. The other service and existing match credentials or proofs keep their own lifetimes. Owner calls remain available. Test both roles and two isolated databases with `cargo build --locked` followed by `cargo xtask incidents` using [PostgreSQL 16](../CONTRIBUTING.md).
 
 Staff and service tokens have no automatic expiry and survive restarts and owner key rotation. Removing the process token disables all admin RPCs on that process, including delegated access. Restoring the setting re-enables grants still present in the database. The project backup utility excludes staff grants. After restoring such a backup, issue new tokens as needed.
 

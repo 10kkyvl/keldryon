@@ -4,11 +4,11 @@
 
 ## Проведите матч
 
-Из корня Keldryon запустите сборку и [проверку](../../tools/custom_rules.py). Нужны стабильная версия Rust, Python 3.11+ и [утилиты PostgreSQL 16](../../CONTRIBUTING.md). Первая команда сохранит зависимости в кеше Cargo. Вторая создаст чистый проект, соберёт его без сети и проведёт матч по HTTP на этой машине. Временный проект и базу она удалит сама.
+Из корня Keldryon запустите сборку и [проверку](../../xtask/src/clients/team/custom.rs). Нужны стабильная версия Rust и [утилиты PostgreSQL 16](../../CONTRIBUTING.md). Первая команда сохранит зависимости в кеше Cargo. Вторая создаст чистый проект, соберёт его без сети и проведёт матч по HTTP на этой машине. Временный проект и базу она удалит сама.
 
 ```sh
 cargo build --locked
-python3 -B tools/custom_rules.py
+cargo xtask custom-rules
 ```
 
 Ожидайте строку `Custom rules OK: 3v3, 4v4, restart, limits, failures and one result`. Проверка отправляет победный ход дважды одновременно. После перезапуска у каждого победителя по десять монет, у соперников по нулю. Отдельный тестовый сервер с командами по четыре игрока проверяет сбои и ограничения размера.
@@ -18,7 +18,7 @@ python3 -B tools/custom_rules.py
 Следующие команды создадут рядом каталог `../beacons` и запустят гостевую демонстрацию без PostgreSQL. Если каталог уже есть, выберите другое имя. Программа не перезапишет файлы.
 
 ```sh
-python3 -B tools/custom_rules.py --create ../beacons &&
+cargo xtask custom-rules --create ../beacons &&
 cd ../beacons &&
 cargo build --offline &&
 cargo run --locked -- demo

@@ -49,7 +49,7 @@ A first confirmed win grants one `victory_pin` for the `first_win` achievement. 
 
 All three operations take `{}`. Clients cannot set a recipient, grant a reward or change it through a profile or save. There is no item transfer, spending or storefront. [Migration 14](../migrations/0014_rules.sql) credits an existing winner only when the winning match agrees with its ledger entry. The earliest matching ledger entry supplies the source. An interrupted response can be reconciled with `match.get`, `wallet.history` and `inventory.history`.
 
-Run `python3 tools/alpha.py extensions` after building. It checks a forged request, a forced grant failure, concurrent winning turns, a repeat after restart and another account's view.
+Run `cargo xtask alpha extensions` after building. It checks a forged request, a forced grant failure, concurrent winning turns, a repeat after restart and another account's view.
 
 In [team games](team-game.md) each winner receives 10 coins and 1 point. The first win across all games grants a single victory pin. Identify a payout by both match and account. The final board and all payments commit together.
 
@@ -61,4 +61,4 @@ One point goes to each winner in the ledger. The final server write determines t
 
 The first request after a month ends for that month stores the entire ranking, even when a single row was requested. Later account changes, retries and restarts leave those places intact. A new month starts empty. Closing has no prizes and leaves lifetime scores, wallets and history intact. Keep the database clock synchronized. A win dated in an already closed month fails with 409 until the clock is corrected.
 
-[Migration 24](../migrations/0024_competition.sql) uses the earliest recorded award as the finish time for older completed matches. Back up finish times and results with the ledger. After building, run `python3 -B tools/seasons.py` on the local PostgreSQL 16 tools to check boundary times and retries on disposable data.
+[Migration 24](../migrations/0024_competition.sql) uses the earliest recorded award as the finish time for older completed matches. Back up finish times and results with the ledger. After building, run `cargo xtask seasons` on the local PostgreSQL 16 tools to check boundary times and retries on disposable data.

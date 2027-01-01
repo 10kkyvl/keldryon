@@ -38,7 +38,7 @@ function setup(role, auth) {
       'Client::new(port' +
       (auth ? ', &' + auth : '') +
       ')?;',
-    'const Client = preload("res://operations.gd")\nvar ' +
+    'const Client = preload("res://addons/keldryon/operations.gd")\nvar ' +
       name +
       ' := Client.new(port, "' +
       role +
@@ -66,12 +66,12 @@ export function operationExamples(method) {
 function program(file, i, mode) {
   const id = languages[i];
   const script = {
-    arena: 'arena_clients.py',
-    edge: 'edge.py --engine godot --only',
-    session: 'player_session.py',
-    http: 'examples.py'
-  }[mode] ?? ('examples.py --' + mode);
-  const command = 'cargo build --locked\npython3 -B tools/' + script + ' ' + id;
+    arena: 'cargo xtask arena-clients',
+    edge: 'cargo xtask edge --engine godot --only',
+    session: 'cargo xtask player-session',
+    http: 'cargo xtask examples'
+  }[mode] ?? ('cargo xtask examples --' + mode);
+  const command = 'cargo build --locked\n' + script + ' ' + id;
   const text = readFileSync('../' + file, 'utf8').trimEnd();
   const room = mode === 'guest' || mode === 'resume';
   return { ...snippet(text, syntax[i]), file, room, websocket: room || mode === 'arena' || mode === 'edge', command: snippet(command, 'sh') };

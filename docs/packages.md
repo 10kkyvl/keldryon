@@ -75,6 +75,8 @@ With either method, load the client in a script on Godot 4.8 or 4.7.2.
 const Client = preload("res://addons/keldryon/operations.gd")
 ```
 
+Godot provides `preload()`. The SDK ships `operations.gd` next to `client.gd`. You do not need to create either file.
+
 Start with [two local players](godot.md). The add-on needs no editor plugin.
 
 ## Unity

@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Compare public text against pinned upstream projects
-        run: python3 -B tools/provenance.py --compare --report "$RUNNER_TEMP/provenance.json"
+        run: cargo xtask provenance --compare --report "$RUNNER_TEMP/provenance.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: provenance-${{ github.sha }}
@@ -25,7 +25,7 @@ jobs:
 
   local:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -33,11 +33,11 @@ jobs:
           fetch-depth: 0
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - name: Check Rust, v1 fixtures, demo and package
-        run: python3 tools/check.py
+        run: cargo xtask check
         env:
           RUSTUP_TOOLCHAIN: stable
       - name: Test migrations on disposable PostgreSQL
-        run: KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/postgres.py
+        run: KELDRYON_PG_BIN="$(pg_config --bindir)" cargo xtask postgres
       - name: Check TypeScript clients and generated schemas
         run: |
           sdk_tools="$RUNNER_TEMP/alpha-sdk"
@@ -45,8 +45,8 @@ jobs:
           export PATH="$sdk_tools/node_modules/.bin:$PATH"
           tsc --project sdk/tsconfig.json
           node --test sdk/test.mjs sdk/compat.mjs
-          python3 -B tools/guest.py
-          KELDRYON_PG_BIN="$(pg_config --bindir)" python3 tools/alpha.py sdk
+          cargo xtask guest
+          KELDRYON_PG_BIN="$(pg_config --bindir)" cargo xtask alpha sdk
       - name: Test the five network SDKs, four direct HTTP clients and published snippets
         run: |
           sudo apt-get update -qq
@@ -62,22 +62,22 @@ jobs:
           (cd sdk/lua && lua test.lua)
           (cd sdk/go && go mod verify && go test -race ./... && go vet ./...)
           (cd sdk/rust && cargo fmt --check && cargo test --locked && cargo clippy --all-targets --locked -- -D warnings)
-          python3 -B tools/examples.py
+          cargo xtask examples
           for mode in sdk guest resume replay rotation; do
-            python3 -B tools/examples.py "--$mode" --engine "$engine"
+            cargo xtask examples "--$mode" --engine "$engine"
           done
-          python3 -B tools/godot.py --require-engine --engine "$engine"
-          python3 -B tools/arena_clients.py --engine "$engine"
-          python3 -B tools/player_session.py --engine "$engine"
+          cargo xtask godot --require-engine --engine "$engine"
+          cargo xtask arena-clients --engine "$engine"
+          cargo xtask player-session --engine "$engine"
           docker pull nginx:1.30.7-alpine
-          docker pull python:3.12-alpine
-          python3 -B tools/edge.py --engine "$engine"
+          docker pull rust:1.99-slim-bookworm
+          cargo xtask edge --engine "$engine"
           cd site
           npm ci --ignore-scripts --no-audit --no-fund
           node test-calls.mjs
           cd ..
-          python3 -B site/check-sdk.py --engine "$engine"
-          python3 -B tools/upgrade.py --candidate --engine "$engine" --report "$RUNNER_TEMP/upgrade.json"
+          cargo xtask check-sdk --engine "$engine"
+          cargo xtask upgrade --candidate --engine "$engine" --report "$RUNNER_TEMP/upgrade.json"
           cat "$RUNNER_TEMP/upgrade.json"
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
@@ -89,15 +89,14 @@ jobs:
           sdk_tools="$RUNNER_TEMP/alpha-sdk"
           export PATH="$sdk_tools:$sdk_tools/node_modules/.bin:$PATH"
           export KELDRYON_PG_BIN="$(pg_config --bindir)"
-          python3 -B tools/test_sdk_release.py
           args=()
           if [ "$GITHUB_EVENT_NAME" = release ]; then args=(--tag "$RELEASE_TAG"); fi
-          python3 -B tools/sdk_release.py --out "$RUNNER_TEMP/sdk-assets" \
+          cargo xtask sdk-release --out "$RUNNER_TEMP/sdk-assets" \
             --engine "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" --edge "${args[@]}"
           # The inventory exports the base separately, outside BuildKit's cache.
           docker pull debian:bookworm-slim
           docker build --pull -t keldryon:inventory .
-          python3 -B tools/components.py --image keldryon:inventory \
+          cargo xtask components --image keldryon:inventory \
             --sdk "$RUNNER_TEMP/sdk-assets" --out "$RUNNER_TEMP/components.json" --test
       - name: Keep candidate evidence separate from the public SDK assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -111,42 +110,42 @@ jobs:
       - name: Exercise all operations and restore an isolated backup
         run: |
           export KELDRYON_PG_BIN="$(pg_config --bindir)"
-          python3 -B tools/doctor.py --test
-          python3 -B tools/first_game.py
-          python3 tools/alpha.py
-          python3 -B tools/incidents.py
-          python3 -B tools/player_data.py --test
-          python3 -B tools/seasons.py
-          python3 -B tools/tournaments.py
-          python3 -B tools/spectators.py
-          python3 -B tools/verify_backup.py --test
-          python3 -B tools/byos.py --offline-test
-          python3 -B tools/node_upgrade.py
-          python3 -B tools/team_game.py
-          python3 -B tools/matchmaking.py
-          python3 -B tools/custom_rules.py
-          python3 -B tools/arena_load.py --smoke
-          python3 -B tools/cluster.py
-          python3 -B tools/arena.py
-          python3 -B tools/arena.py --isolation
-          python3 tools/rules.py
-          python3 tools/backup.py --test
-          python3 tools/recovery.py
-          python3 tools/failover.py
-          python3 -B tools/match_recovery.py
-          python3 -B tools/admission.py
-          python3 -B tools/assignment.py
-          python3 -B tools/lobby_room.py
-          python3 -B tools/arena_rejoin.py
-          python3 -B tools/metrics.py
-          python3 -B tools/soak.py --smoke
-          python3 tools/projects.py
+          cargo xtask doctor --test
+          cargo xtask first-game
+          cargo xtask alpha
+          cargo xtask incidents
+          cargo xtask player-data --test
+          cargo xtask seasons
+          cargo xtask tournaments
+          cargo xtask spectators
+          cargo xtask verify-backup --test
+          cargo xtask byos --offline-test
+          cargo xtask node-upgrade
+          cargo xtask team-game
+          cargo xtask matchmaking
+          cargo xtask custom-rules
+          cargo xtask arena-load --smoke
+          cargo xtask cluster
+          cargo xtask arena
+          cargo xtask arena --isolation
+          cargo xtask rules
+          cargo xtask backup --test
+          cargo xtask recovery
+          cargo xtask failover
+          cargo xtask match-recovery
+          cargo xtask admission
+          cargo xtask assignment
+          cargo xtask lobby-room
+          cargo xtask arena-rejoin
+          cargo xtask metrics
+          cargo xtask soak --smoke
+          cargo xtask projects
       - name: Verify the tests reject known deadline, admission and reward faults
-        run: KELDRYON_PG_BIN="$(pg_config --bindir)" python3 -B tools/probe.py --relay --game
+        run: KELDRYON_PG_BIN="$(pg_config --bindir)" cargo xtask probe --relay --game
       - name: Rehearse offline release verification and revocation
         run: |
-          python3 tools/releases.py --test
-          python3 tools/byos.py --test
+          cargo xtask releases --test
+          cargo xtask byos --test
       - name: Pass the verified assets to the release job
         if: github.event_name == 'release' && github.repository == '10kkyvl/keldryon'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -159,7 +158,7 @@ jobs:
 
   oidc:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -177,11 +176,11 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund --no-save playwright@1.66.1
           export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
           "$NODE_PATH/.bin/playwright" install --with-deps --only-shell chromium
-          python3 -B tools/oidc.py
+          cargo xtask oidc
 
   site:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -207,7 +206,7 @@ jobs:
     if: github.event_name == 'release' && github.repository == '10kkyvl/keldryon'
     needs: [local, site, oidc, provenance]
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     concurrency:
       group: sdk-release-${{ github.event.release.id }}
       cancel-in-progress: false
@@ -221,7 +220,9 @@ jobs:
         with:
           name: sdk-${{ github.sha }}
           path: ${{ runner.temp }}/sdk-assets
+      - name: Build the locked publisher before granting access to the token
+        run: cargo build --locked --manifest-path xtask/Cargo.toml
       - name: Attach to the original release and verify the Go tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B tools/publish_sdk.py "$RUNNER_TEMP/sdk-assets"
+        run: xtask/target/debug/xtask publish-sdk "$RUNNER_TEMP/sdk-assets"

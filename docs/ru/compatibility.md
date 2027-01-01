@@ -5,8 +5,8 @@
 ## Проверка до обновления
 
 ```sh
-python3 -B tools/compat.py --test
-python3 -B sdk/generate.py --check
+cargo xtask compat --test
+cargo xtask generate --check
 node --test sdk/compat.mjs
 cargo test --locked fixtures
 ```
@@ -29,7 +29,7 @@ cargo test --locked fixtures
 
 ```sh
 cargo build --locked
-python3 -B tools/alpha.py sdk
+cargo xtask alpha sdk
 ```
 
 Если изменение несовместимо, введите отдельную версию операции и сохраните старую, пока её используют клиенты. Не перезаписывайте эталон ради успешной проверки.

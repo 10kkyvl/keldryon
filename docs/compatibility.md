@@ -3,7 +3,7 @@
 The reference is the 0.2.0 client before the current additions. The [RPC
 snapshot](../fixtures/compat/v1/rpc.json), [installed client](../fixtures/compat/v1/index.ts),
 its types and package metadata, and the [guest conversation](../fixtures/compat/v1/room.json)
-are frozen together. [Compatibility checks](../tools/compat.py) pin their byte
+are frozen together. [Compatibility checks](../xtask/src/generate/compatibility.rs) pin their byte
 digests separately. Regeneration never writes the reference. Changing a
 digest is a visible policy change requiring review. A contributor who edits
 both the checker and its pins can change the policy.
@@ -11,8 +11,8 @@ both the checker and its pins can change the policy.
 Run these checks from the project root before rebuilding clients.
 
 ```sh
-python3 -B tools/compat.py --test
-python3 -B sdk/generate.py --check
+cargo xtask compat --test
+cargo xtask generate --check
 node --test sdk/compat.mjs
 cargo test --locked fixtures
 ```
@@ -45,7 +45,7 @@ To exercise a real installed client, build the server and use the
 
 ```sh
 cargo build --locked
-python3 -B tools/alpha.py sdk
+cargo xtask alpha sdk
 ```
 
 The [installed SDK scenario](../sdk/installed.mjs) registers two players, enters

@@ -30,24 +30,24 @@
     [
       'TypeScript',
       ru
-        ? 'Запустите гостевой клиент из папки проекта. Нужны Node 26 и Python 3.11+ для тестового сервера.'
-        : 'Connect a guest to a temporary WebSocket server. Run from the checkout with Node 26 and Python 3.11+.',
+        ? 'Запустите гостевого клиента на Node 26. Cargo поднимет временный сервер и проверит доставку сообщений.'
+        : 'Connect a Node 26 guest to a temporary server. Cargo runs the delivery checks from your checkout.',
       data.commands[1],
       'sdk'
     ],
     [
       'Arena',
       ru
-        ? 'На Linux или macOS запустите гонку для двух игроков. Python 3.11+ запускает клиентов, а сервер на Rust ведёт гонку.'
-        : 'Run a two-player race in its own Rust process. Use Python 3.11+ from the project root on Linux or macOS.',
+        ? 'В корне проекта запустите гонку на Linux или macOS. Два клиента подключатся к отдельному игровому серверу.'
+        : 'Run this from the project root on Linux or macOS. Two clients race on a dedicated game server.',
       data.commands[2],
       'arena'
     ],
     [
       'Godot',
       ru
-        ? 'Два клиента Godot 4.8 сыграют матч без окон. Для проверки нужны Python 3.11+ и утилиты PostgreSQL 16.'
-        : 'Run two Godot 4.8 clients headlessly. The test launcher needs Python 3.11+ and PostgreSQL 16 tools.',
+        ? 'Два клиента Godot 4.8 сыграют матч без окон. Понадобятся утилиты PostgreSQL 16.'
+        : 'Run two Godot 4.8 clients headlessly with the PostgreSQL 16 tools.',
       data.commands[3],
       'godot'
     ]

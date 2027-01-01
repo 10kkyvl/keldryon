@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Client = preload("res://operations.gd")
-const Arena = preload("res://arena.gd")
+const Client = preload("res://addons/keldryon/operations.gd")
+const Arena = preload("res://addons/keldryon/arena.gd")
 
 
 func _initialize() -> void:

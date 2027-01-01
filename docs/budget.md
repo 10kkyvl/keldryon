@@ -50,4 +50,4 @@ The [RPC schema](../api/budget.json) specifies exact fields. Use a [console cred
 
 `admin.statement` gives up to 50 events ordered by ascending ID. Pass `next` as `after` until it is null. Each row holds the post-change ceiling, monthly reserved amount, slots and a Unix timestamp in seconds. Reservation details include the allocation and original quote. Keep IDs free of personal data. Export is for reconciliation. Only the complete PostgreSQL backup can recover the game. A stale snapshot can lose later reservations and replay keys. Reconcile it with the last exported statement before enabling writes. Keep a single writable database per game.
 
-Run `python3 tools/alpha.py budget` after building. The scenario uses disposable data. It simulates a period change by aging test rows. The simulated calendar and illustrative rates make no claim about live billing.
+Run `cargo xtask alpha budget` after building. The scenario uses disposable data. It simulates a period change by aging test rows. The simulated calendar and illustrative rates make no claim about live billing.

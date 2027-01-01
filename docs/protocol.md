@@ -113,7 +113,7 @@ Run `cargo test --locked demo::resume` for loopback recovery and `cargo test --l
 
 ## Run a disconnect drill
 
-With Node 26, run `python3 -B tools/guest.py` after `cargo build --locked`. The local relay fragments responses, then cuts the sender's connection after a second client sees the message but before the sender reads a complete echo. The uninterrupted case and both interrupted runs must deliver cursors 1, 2 and 3. Use `python3 -B tools/examples.py --resume ts` to exercise replay and a history gap.
+With Node 26, run `cargo xtask guest` after `cargo build --locked`. The local relay fragments responses, then cuts the sender's connection after a second client sees the message but before the sender reads a complete echo. The uninterrupted case and both interrupted runs must deliver cursors 1, 2 and 3. Use `cargo xtask examples --resume ts` to exercise replay and a history gap.
 
 When [admission limits](api.md#request-limits) are enabled, ticket requests, initial upgrades and resume attempts share a source budget. HTTP 429 `rate_limited` asks the client to wait 10 seconds. This does not extend the 15-second seat reservation.
 
